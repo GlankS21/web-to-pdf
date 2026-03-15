@@ -32,10 +32,10 @@ export const previewWebsite = async (req, res) => {
       log('[preview] browser launched, loading page...');
       if (mobile) await page.setUserAgent(MOBILE_UA);
 
-      await gotoPage(page, url, { log });
+      await gotoPage(page, url, { log, fast: true });
       log('[preview] accepting cookies...');
       await acceptCookies(page);
-      await new Promise((r) => setTimeout(r, 2_000));
+      await new Promise((r) => setTimeout(r, 500));
 
       log('[preview] processing HTML...');
       await page.evaluate((baseUrl) => {
@@ -333,7 +333,7 @@ export const urlToPdf = async (req, res) => {
 
 const acceptCookies = async (page) => {
   try {
-    await new Promise((r) => setTimeout(r, 1500));
+    await new Promise((r) => setTimeout(r, 500));
     const clicked = await Promise.race([
       page.evaluate(() => {
         const texts = [

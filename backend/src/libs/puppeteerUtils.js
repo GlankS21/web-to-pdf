@@ -82,18 +82,18 @@ const enableBlocking = async (page) => {
   page.on('request', (req) => (shouldBlock(req.url()) ? req.abort() : req.continue()));
 };
 
-export const loadPage = async (page, url, { timeout = 60_000, log } = {}) => {
+export const loadPage = async (page, url, { timeout = 60_000, fast = false, log } = {}) => {
   const _log = (...args) => { console.log(...args); if (log) log(args.join(' ')); };
 
   await enableBlocking(page);
 
   try {
-    await page.goto(url, { waitUntil: 'networkidle2', timeout });
+    await page.goto(url, { waitUntil: 'networkidle2', timeout: fast ? 15_000 : timeout });
     _log('[load] networkidle2');
   } catch (_) {
     _log('[load] networkidle2 timed out, falling back to domcontentloaded');
     try {
-      await page.goto(url, { waitUntil: 'domcontentloaded', timeout });
+      await page.goto(url, { waitUntil: 'domcontentloaded', timeout: fast ? 10_000 : timeout });
       _log('[load] domcontentloaded');
     } catch (e) {
       _log('[load] navigation failed:', e.message);
@@ -101,34 +101,38 @@ export const loadPage = async (page, url, { timeout = 60_000, log } = {}) => {
     }
   }
 
-  try {
-    await page.evaluate(
-      (ms) => new Promise((resolve) => {
-        const id = setTimeout(resolve, ms);
-        if (typeof requestIdleCallback !== 'undefined') {
-          requestIdleCallback(() => { clearTimeout(id); resolve(); }, { timeout: ms });
-        }
-      }),
-      4_000
-    );
-  } catch (_) {}
+  if (!fast) {
+    try {
+      await page.evaluate(
+        (ms) => new Promise((resolve) => {
+          const id = setTimeout(resolve, ms);
+          if (typeof requestIdleCallback !== 'undefined') {
+            requestIdleCallback(() => { clearTimeout(id); resolve(); }, { timeout: ms });
+          }
+        }),
+        4_000
+      );
+    } catch (_) {}
+  }
 
-  _log('[load] scrolling page...');
-  try {
-    await page.evaluate(async () => {
-      await new Promise((resolve) => {
-        let last = -1;
-        const step = () => {
-          window.scrollBy(0, window.innerHeight);
-          const cur = window.scrollY;
-          if (cur === last) { window.scrollTo(0, 0); resolve(); return; }
-          last = cur;
-          setTimeout(step, 300);
-        };
-        step();
+  if (!fast) {
+    _log('[load] scrolling page...');
+    try {
+      await page.evaluate(async () => {
+        await new Promise((resolve) => {
+          let last = -1;
+          const step = () => {
+            window.scrollBy(0, window.innerHeight);
+            const cur = window.scrollY;
+            if (cur === last) { window.scrollTo(0, 0); resolve(); return; }
+            last = cur;
+            setTimeout(step, 300);
+          };
+          step();
+        });
       });
-    });
-  } catch (_) {}
+    } catch (_) {}
+  }
 
   _log('[load] waiting for images & fonts...');
   try {
@@ -144,7 +148,7 @@ export const loadPage = async (page, url, { timeout = 60_000, log } = {}) => {
           document.fonts?.ready ?? Promise.resolve(),
         ])
       ),
-      new Promise((r) => setTimeout(r, 8_000)),
+      new Promise((r) => setTimeout(r, fast ? 3_000 : 8_000)),
     ]);
     _log('[load] images loaded');
   } catch (_) {}
@@ -153,8 +157,8 @@ export const loadPage = async (page, url, { timeout = 60_000, log } = {}) => {
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   } catch (_) {}
 
-  await new Promise((r) => setTimeout(r, 600));
+  if (!fast) await new Promise((r) => setTimeout(r, 600));
   _log('[load] done');
 };
 
-export const gotoPage = (page, url, opts) => loadPage(page, url, opts);
+export const gotoPage = (page, url, opts = {}) => loadPage(page, url, opts);
