@@ -2,7 +2,7 @@ import UserMenu from '../components/UserMenu'
 import React, { useState, useRef, useEffect } from 'react'
 import api from '../lib/axios'
 
-const BASE = import.meta.env.MODE === 'development' ? 'http://localhost:5001/api' : 'https://web-to-pdf-1.onrender.com/api'
+const BASE = import.meta.env.MODE === 'development' ? 'http://localhost:5001/api' : 'https://convert-webpage.fly.dev/api'
 const API = `${BASE}/convert`
 
 const WebToImagePage: React.FC = () => {
@@ -135,7 +135,7 @@ const WebToImagePage: React.FC = () => {
       }
     } catch (e: any) {
       const logs = e.response?.data?.logs
-      if (logs) setLogs(logs)
+      if (logs) { setLogs(logs); console.log('[preview logs]', logs) }
       showToast(e.response?.data?.message || 'Failed to load preview', 'err')
     } finally {
       setLoading(null)
