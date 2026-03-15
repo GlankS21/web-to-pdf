@@ -126,17 +126,40 @@ const WebToImagePage: React.FC = () => {
     setLogs([])
 
     try {
-      const { data } = await api.post(`${API}/preview`, { url, mobile: true })
-      if (data.logs) setLogs(data.logs)
-      if (data.previewId) {
-        const htmlRes = await api.get(`${API}/preview/${data.previewId}`)
+      const response = await fetch(`${BASE}/convert/preview`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ url, mobile: true }),
+      })
+
+      const reader = response.body!.getReader()
+      const decoder = new TextDecoder()
+      let buffer = ''
+      let previewId = ''
+
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        buffer += decoder.decode(value, { stream: true })
+        const parts = buffer.split('\n\n')
+        buffer = parts.pop() || ''
+        for (const part of parts) {
+          if (!part.startsWith('data: ')) continue
+          const ev = JSON.parse(part.slice(6))
+          if (ev.type === 'log') setLogs(prev => [...prev, ev.message])
+          else if (ev.type === 'done') previewId = ev.previewId
+          else if (ev.type === 'error') throw new Error(ev.message)
+        }
+      }
+
+      if (previewId) {
+        const htmlRes = await api.get(`${API}/preview/${previewId}`)
         setPreviewHtml(htmlRes.data)
         showToast('Preview loaded')
       }
     } catch (e: any) {
-      const logs = e.response?.data?.logs
-      if (logs) { setLogs(logs); console.log('[preview logs]', logs) }
-      showToast(e.response?.data?.message || 'Failed to load preview', 'err')
+      showToast(e.message || 'Failed to load preview', 'err')
     } finally {
       setLoading(null)
     }
