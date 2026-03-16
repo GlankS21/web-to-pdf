@@ -53,28 +53,36 @@ const ConvertPage: React.FC = () => {
   }
 
   /* ── Selector generator ── */
+  const isDynamicValue = (v: string) => /\d{4,}|[0-9a-f]{8,}|^\d+$/.test(v)
+
   const generateSelector = (el: HTMLElement, doc: Document): string => {
     const parts: string[] = []
     let node: HTMLElement | null = el
 
     while (node !== null && node !== doc.body && node !== doc.documentElement) {
-      // 1. id — most stable
-      if (node.id) { parts.unshift('#' + CSS.escape(node.id)); break }
+      // 1. id — only if stable (no long numbers, hashes, or pure digits)
+      if (node.id && !isDynamicValue(node.id)) {
+        parts.unshift('#' + CSS.escape(node.id)); break
+      }
 
-      // 2. Unique stable class combination
+      // 2. Unique stable class combination (skip classes with dynamic content)
       const stableClasses = Array.from(node.classList).filter(c =>
-        c.length > 2 && !/^(is-|has-|js-|active|hover|focus|open|visible|hidden|loading|selected|checked|disabled|iframe-)/.test(c)
+        c.length > 2
+        && !/^(is-|has-|js-|active|hover|focus|open|visible|hidden|loading|selected|checked|disabled|iframe-)/.test(c)
+        && !isDynamicValue(c)
       )
       if (stableClasses.length > 0) {
         const classSel = node.tagName.toLowerCase() + '.' + stableClasses.map(c => CSS.escape(c)).join('.')
-        if (doc.querySelectorAll(classSel).length === 1) { parts.unshift(classSel); break }
+        if (doc.querySelectorAll(classSel).length <= 3) { parts.unshift(classSel); break }
       }
 
-      // 3. Unique data-* attribute
-      const dataAttr = Array.from(node.attributes).find(a => a.name.startsWith('data-') && a.value && a.value.length < 60)
+      // 3. Unique data-* attribute (skip dynamic values)
+      const dataAttr = Array.from(node.attributes).find(a =>
+        a.name.startsWith('data-') && a.value && a.value.length < 60 && !isDynamicValue(a.value)
+      )
       if (dataAttr) {
         const dataSel = `[${dataAttr.name}="${CSS.escape(dataAttr.value)}"]`
-        if (doc.querySelectorAll(dataSel).length === 1) { parts.unshift(dataSel); break }
+        if (doc.querySelectorAll(dataSel).length <= 3) { parts.unshift(dataSel); break }
       }
 
       // 4. Positional fallback
@@ -114,6 +122,10 @@ const ConvertPage: React.FC = () => {
     return () => clearTimeout(t)
   }, [url, fetchSuggestions])
 
+  /* ── Auto-apply suggested selectors when preview is ready ── */
+  useEffect(() => {
+    if (previewHtml && suggestedSelectors.length) applySuggested()
+  }, [previewHtml, suggestedSelectors])
 
   /* ── Block mode listeners ── */
   useEffect(() => {
@@ -155,6 +167,43 @@ const ConvertPage: React.FC = () => {
     if (iframe.contentDocument?.readyState === 'complete') return setup()
     else { iframe.onload = setup }
   }, [previewHtml, isBlockMode])
+
+  /* ── Sync blockedSelectors into iframe DOM ── */
+  useEffect(() => {
+    const iframe = iframeRef.current
+    if (!iframe || !previewHtml || !blockedSelectors.length) return
+
+    const applySelectors = () => {
+      const doc = iframe.contentDocument
+      if (!doc?.body) return
+
+      // Reset all previously blocked
+      doc.querySelectorAll('[data-pdf-blocked]').forEach(el => {
+        ;(el as HTMLElement).style.removeProperty('display')
+        el.removeAttribute('data-pdf-blocked')
+        el.classList.remove('iframe-blocked')
+      })
+
+      // Apply current selectors
+      blockedSelectors.forEach(sel => {
+        try {
+          doc.querySelectorAll(sel).forEach(el => {
+            ;(el as HTMLElement).style.setProperty('display', 'none', 'important')
+            el.setAttribute('data-pdf-blocked', 'true')
+            el.classList.add('iframe-blocked')
+          })
+        } catch {}
+      })
+    }
+
+    // Try immediately, then also on load (for when srcDoc just changed)
+    const timer = setTimeout(applySelectors, 100)
+    iframe.addEventListener('load', applySelectors, { once: true })
+    return () => {
+      clearTimeout(timer)
+      iframe.removeEventListener('load', applySelectors)
+    }
+  }, [blockedSelectors, previewHtml])
 
   /* ── Load Preview ── */
   const handleLoadPreview = async () => {
@@ -236,7 +285,7 @@ const ConvertPage: React.FC = () => {
         const viewportWidth = iframeRef.current.offsetWidth
         response = await api.post(
           `${API}/html-to-pdf`,
-          { html: liveHtml, options: { ...options, mobile: true }, headerFooter, viewportWidth },
+          { html: liveHtml, options: { ...options, mobile: true }, headerFooter, viewportWidth, blockedSelectors, sourceUrl: url },
           { responseType: 'blob', withCredentials: true }
         )
       } else {
@@ -271,11 +320,12 @@ const ConvertPage: React.FC = () => {
     setBlockedSelectors([])
   }
 
-  const applySuggested = () => {
-    setBlockedSelectors(prev => [...new Set([...prev, ...suggestedSelectors])])
+  const applySuggested = useCallback((selectors?: string[]) => {
+    const sels = selectors || suggestedSelectors
+    if (!sels.length) return
+    setBlockedSelectors(prev => [...new Set([...prev, ...sels])])
     setSuggestedSelectors([])
-    showToast(`Applied ${suggestedSelectors.length} saved selectors`)
-  }
+  }, [suggestedSelectors])
 
   const opt = (key: keyof typeof options, val: unknown) => {
     setOptions(prev => ({ ...prev, [key]: val as never }))
@@ -795,14 +845,6 @@ const ConvertPage: React.FC = () => {
             >
               ⚙ Settings
             </button>
-
-            {/* Suggestion */}
-            {suggestedSelectors.length > 0 && (
-              <div className="suggestion-banner">
-                <span className="suggestion-text">◈ {suggestedSelectors.length} saved selector{suggestedSelectors.length > 1 ? 's' : ''}</span>
-                <button className="btn-apply" onClick={applySuggested}>Apply</button>
-              </div>
-            )}
 
             {/* Block controls (only when preview loaded) */}
             {previewHtml && (

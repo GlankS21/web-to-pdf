@@ -37,36 +37,44 @@ const WebToImagePage: React.FC = () => {
     setOptions(prev => ({ ...prev, [key]: val as never }))
   }
 
+  const isDynamicValue = (v: string) => /\d{4,}|[0-9a-f]{8,}|^\d+$/.test(v)
+
   const generateSelector = (el: HTMLElement, doc: Document): string => {
     const parts: string[] = []
     let node: HTMLElement | null = el
     while (node !== null && node !== doc.body && node !== doc.documentElement) {
-      // Prefer id — most stable
-      if (node.id) { parts.unshift('#' + CSS.escape(node.id)); break }
+      // 1. id — only if stable (no long numbers, hashes, or pure digits)
+      if (node.id && !isDynamicValue(node.id)) {
+        parts.unshift('#' + CSS.escape(node.id)); break
+      }
 
-      // Prefer a stable class combination that uniquely identifies the element
+      // 2. Unique stable class combination (skip classes with dynamic content)
       const stableClasses = Array.from(node.classList).filter(c =>
-        c.length > 2 && !/^(is-|has-|js-|active|hover|focus|open|visible|hidden|loading|selected|checked|disabled)/.test(c)
+        c.length > 2
+        && !/^(is-|has-|js-|active|hover|focus|open|visible|hidden|loading|selected|checked|disabled)/.test(c)
+        && !isDynamicValue(c)
       )
       if (stableClasses.length > 0) {
         const classSel = node.tagName.toLowerCase() + '.' + stableClasses.map(c => CSS.escape(c)).join('.')
-        if (doc.querySelectorAll(classSel).length === 1) {
+        if (doc.querySelectorAll(classSel).length <= 3) {
           parts.unshift(classSel)
           break
         }
       }
 
-      // Fall back to data attribute if present
-      const dataKey = Array.from(node.attributes).find(a => a.name.startsWith('data-') && a.value && a.value.length < 60)
+      // 3. data-* attribute (skip dynamic values)
+      const dataKey = Array.from(node.attributes).find(a =>
+        a.name.startsWith('data-') && a.value && a.value.length < 60 && !isDynamicValue(a.value)
+      )
       if (dataKey) {
         const dataSel = `[${dataKey.name}="${CSS.escape(dataKey.value)}"]`
-        if (doc.querySelectorAll(dataSel).length === 1) {
+        if (doc.querySelectorAll(dataSel).length <= 3) {
           parts.unshift(dataSel)
           break
         }
       }
 
-      // Last resort: positional (least stable across static vs JS-rendered DOM)
+      // 4. Positional fallback
       const par = node.parentElement as HTMLElement | null
       if (!par) break
       const index = Array.from(par.children).indexOf(node) + 1

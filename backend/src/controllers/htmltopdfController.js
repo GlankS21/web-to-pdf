@@ -4,10 +4,11 @@ import path from 'path';
 import { withBrowser } from '../libs/puppeteerUtils.js';
 import { buildHeaderTemplate, buildFooterTemplate } from '../libs/pdftemplates.js';
 import { saveHistory, UPLOADS_DIR } from '../libs/fileutils.js';
+import { saveSelectors, saveHeaderFooter } from '../libs/convertmemory.js';
 import { MOBILE_UA, MOBILE_VP, PAPER_W, PAPER_H, removeBlankPages } from '../libs/pdfUtils.js';
 
 export const htmlToPdf = async (req, res) => {
-  const { html, options = {}, headerFooter, viewportWidth } = req.body;
+  const { html, options = {}, headerFooter, viewportWidth, blockedSelectors, sourceUrl } = req.body;
   if (!html?.trim()) return res.status(400).json({ message: 'html is required' });
 
   try {
@@ -66,10 +67,16 @@ export const htmlToPdf = async (req, res) => {
       return removeBlankPages(raw);
     });
 
+    const sessionId = req.cookies?.sessionId;
+    if (sessionId && sourceUrl) {
+      if (blockedSelectors?.length) saveSelectors(sessionId, sourceUrl, blockedSelectors);
+      if (headerFooter) saveHeaderFooter(sessionId, sourceUrl, headerFooter);
+    }
+
     if (req.user?._id) {
       const filePath = path.join(UPLOADS_DIR, `${req.user._id}-${Date.now()}.pdf`);
       fs.writeFileSync(filePath, pdfBuffer);
-      await saveHistory(req.user._id, 'html-to-pdf', filename, filePath);
+      await saveHistory(req.user._id, 'html-to-pdf', filename, filePath, sourceUrl);
     }
 
     res.setHeader('Content-Type', 'application/pdf');

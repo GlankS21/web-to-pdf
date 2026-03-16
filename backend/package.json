@@ -16,22 +16,15 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "@mozilla/readability": "^0.6.0",
     "bcrypt": "^6.0.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^17.2.4",
     "express": "^5.2.1",
-    "jsdom": "^28.1.0",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.1.6",
     "pdf-lib": "^1.17.1",
-    "puppeteer": "^24.37.2",
-    "puppeteer-core": "^24.39.0",
-    "puppeteer-extra": "^3.3.6",
-    "puppeteer-extra-plugin-stealth": "^2.11.2",
-    "swagger-jsdoc": "^6.2.8",
-    "swagger-ui-express": "^5.0.1"
+    "puppeteer-core": "^24.39.0"
   },
   "devDependencies": {
     "nodemon": "^3.1.14"
