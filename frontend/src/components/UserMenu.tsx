@@ -9,40 +9,68 @@ const UserMenu: React.FC = () => {
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
+    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false) }
+    document.addEventListener('mousedown', h)
+    return () => document.removeEventListener('mousedown', h)
   }, [])
+
+  const s: Record<string, React.CSSProperties> = {
+    signIn: {
+      fontSize: 13, fontWeight: 600, color: '#ffffff',
+      padding: '6px 16px', borderRadius: 6,
+      border: '1px solid #1a3c34', background: '#1a3c34', cursor: 'pointer',
+      transition: 'opacity 0.12s', textDecoration: 'none', display: 'inline-block',
+    },
+    signUp: {
+      fontSize: 13, fontWeight: 500, color: '#1a3c34',
+      padding: '6px 16px', borderRadius: 6,
+      border: '1px solid #1a3c34', background: 'transparent', cursor: 'pointer',
+      transition: 'all 0.12s', textDecoration: 'none', display: 'inline-block',
+    },
+    trigger: {
+      display: 'flex', alignItems: 'center', gap: 8,
+      background: 'transparent', border: '1px solid transparent',
+      borderRadius: 6, padding: '4px 8px',
+      cursor: 'pointer', transition: 'all 0.12s', color: '#18181b',
+    },
+    triggerOpen: {
+      background: '#f4f4f5', borderColor: '#e4e4e7',
+    },
+    avatar: {
+      width: 26, height: 26, borderRadius: '50%',
+      background: '#18181b', color: '#ffffff',
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      fontSize: 11, fontWeight: 700, flexShrink: 0,
+    },
+    dropdown: {
+      position: 'absolute', top: 'calc(100% + 6px)', right: 0,
+      background: '#ffffff', border: '1px solid #e4e4e7',
+      borderRadius: 8, minWidth: 176, overflow: 'hidden',
+      boxShadow: '0 4px 16px rgba(0,0,0,0.08), 0 1px 4px rgba(0,0,0,0.04)',
+      zIndex: 999,
+    },
+    userInfo: { padding: '10px 14px', borderBottom: '1px solid #e4e4e7' },
+    userName: { fontSize: 13, fontWeight: 600, color: '#18181b' },
+    userSub: { fontSize: 11, color: '#a1a1aa', marginTop: 1 },
+    menuItem: {
+      width: '100%', display: 'block', padding: '8px 14px',
+      background: 'none', border: 'none', textAlign: 'left' as const,
+      color: '#18181b', fontSize: 13, cursor: 'pointer',
+      transition: 'background 0.1s',
+    },
+    signOutItem: {
+      width: '100%', display: 'block', padding: '8px 14px',
+      background: 'none', border: 'none', textAlign: 'left' as const,
+      color: '#ef4444', fontSize: 13, cursor: 'pointer',
+      transition: 'background 0.1s',
+    },
+  }
 
   if (!user) {
     return (
-      <div style={{ display: 'flex', gap: 6 }}>
-        <a
-          href="/signin"
-          style={{
-            fontSize: 11, fontFamily: 'JetBrains Mono, monospace', fontWeight: 500,
-            letterSpacing: '0.08em', color: 'var(--muted)', textDecoration: 'none',
-            padding: '6px 12px', borderRadius: 'var(--radius)',
-            border: '1px solid var(--border)', transition: 'all 0.15s',
-          }}
-          onMouseEnter={e => (e.currentTarget.style.color = 'var(--text)')}
-          onMouseLeave={e => (e.currentTarget.style.color = 'var(--muted)')}
-        >
-          Sign in
-        </a>
-        <a
-          href="/signup"
-          style={{
-            fontSize: 11, fontFamily: 'JetBrains Mono, monospace', fontWeight: 700,
-            letterSpacing: '0.08em', color: '#0d0d0d', textDecoration: 'none',
-            padding: '6px 12px', borderRadius: 'var(--radius)',
-            background: 'var(--accent)', transition: 'opacity 0.15s',
-          }}
-        >
-          Sign up
-        </a>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <a href="/signin" style={s.signIn}>Sign in</a>
+        <a href="/signup" style={s.signUp}>Sign up</a>
       </div>
     )
   }
@@ -51,80 +79,43 @@ const UserMenu: React.FC = () => {
     <div ref={ref} style={{ position: 'relative' }}>
       <button
         onClick={() => setOpen(o => !o)}
-        style={{
-          display: 'flex', alignItems: 'center', gap: 8,
-          background: open ? 'var(--surface2)' : 'transparent',
-          border: '1px solid', borderColor: open ? 'var(--border)' : 'transparent',
-          borderRadius: 'var(--radius)', padding: '5px 10px',
-          cursor: 'pointer', transition: 'all 0.15s', color: 'var(--text)',
-          fontFamily: 'JetBrains Mono, monospace',
-        }}
-        onMouseEnter={e => { e.currentTarget.style.background = 'var(--surface2)'; e.currentTarget.style.borderColor = 'var(--border)' }}
+        style={{ ...s.trigger, ...(open ? s.triggerOpen : {}) }}
+        onMouseEnter={e => { if (!open) { e.currentTarget.style.background = '#f4f4f5'; e.currentTarget.style.borderColor = '#e4e4e7' } }}
         onMouseLeave={e => { if (!open) { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.borderColor = 'transparent' } }}
       >
-        {/* Avatar */}
-        <div style={{
-          width: 24, height: 24, borderRadius: '50%',
-          background: 'var(--accent)', color: '#0d0d0d',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontSize: 11, fontWeight: 700, flexShrink: 0,
-        }}>
-          {user.username[0].toUpperCase()}
-        </div>
-        <span style={{ fontSize: 12, fontWeight: 500 }}>{(user as any).firstName || user.username}</span>
-        <span style={{ fontSize: 9, color: 'var(--muted)', marginLeft: 2 }}>{open ? '▲' : '▼'}</span>
+        <div style={s.avatar}>{user.username[0].toUpperCase()}</div>
+        <span style={{ fontSize: 13, fontWeight: 500 }}>{(user as any).firstName || user.username}</span>
+        <svg width="10" height="10" viewBox="0 0 10 10" fill="none" style={{ color: '#a1a1aa', transition: 'transform 0.15s', transform: open ? 'rotate(180deg)' : 'none' }}>
+          <path d="M2 3.5l3 3 3-3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
       </button>
 
       {open && (
-        <div style={{
-          position: 'absolute', top: 'calc(100% + 8px)', right: 0,
-          background: 'var(--surface)', border: '1px solid var(--border)',
-          borderRadius: 6, minWidth: 180, overflow: 'hidden',
-          boxShadow: '0 8px 24px rgba(0,0,0,0.4)', zIndex: 999,
-        }}>
-          {/* User info */}
-          <div style={{ padding: '12px 14px', borderBottom: '1px solid var(--border)' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)', marginBottom: 2 }}>
+        <div style={s.dropdown}>
+          <div style={s.userInfo}>
+            <div style={s.userName}>
               {(user as any).firstName ? `${(user as any).firstName} ${(user as any).lastName || ''}`.trim() : user.username}
             </div>
-            <div style={{ fontSize: 10, fontFamily: 'JetBrains Mono, monospace', color: 'var(--muted)' }}>
-              signed in
-            </div>
+            <div style={s.userSub}>signed in</div>
           </div>
 
-          {/* Menu items */}
-          {[
-            { label: '⊞ History', action: () => { navigate('/history'); setOpen(false) } },
-          ].map(item => (
-            <button
-              key={item.label}
-              onClick={item.action}
-              style={{
-                width: '100%', display: 'block', padding: '10px 14px',
-                background: 'none', border: 'none', textAlign: 'left',
-                color: 'var(--text)', fontFamily: 'JetBrains Mono, monospace',
-                fontSize: 12, cursor: 'pointer', transition: 'background 0.1s',
-              }}
-              onMouseEnter={e => (e.currentTarget.style.background = 'var(--surface2)')}
-              onMouseLeave={e => (e.currentTarget.style.background = 'none')}
-            >
-              {item.label}
-            </button>
-          ))}
+          <button
+            style={s.menuItem}
+            onClick={() => { navigate('/history'); setOpen(false) }}
+            onMouseEnter={e => (e.currentTarget.style.background = '#fafafa')}
+            onMouseLeave={e => (e.currentTarget.style.background = 'none')}
+          >
+            History
+          </button>
 
-          <div style={{ borderTop: '1px solid var(--border)' }}>
+          <div style={{ borderTop: '1px solid #e4e4e7' }}>
             <button
+              style={s.signOutItem}
               onClick={signOut}
-              style={{
-                width: '100%', display: 'block', padding: '10px 14px',
-                background: 'none', border: 'none', textAlign: 'left',
-                color: 'var(--accent2)', fontFamily: 'JetBrains Mono, monospace',
-                fontSize: 12, cursor: 'pointer', transition: 'background 0.1s',
-              }}
-              onMouseEnter={e => (e.currentTarget.style.background = 'rgba(255,71,71,0.08)')}
+              onMouseEnter={e => (e.currentTarget.style.background = '#fef2f2')}
               onMouseLeave={e => (e.currentTarget.style.background = 'none')}
             >
-              ⊗ Sign out
+              Sign out
             </button>
           </div>
         </div>

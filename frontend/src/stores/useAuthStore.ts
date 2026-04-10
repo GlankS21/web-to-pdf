@@ -11,7 +11,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   setAccessToken: (accessToken) => {
     set({ accessToken });
   },
-  
+
   clearState: () => {
     set({ accessToken: null, user: null, loading: false });
   },
@@ -19,14 +19,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   signUp: async (username, password, email, firstName, lastName) => {
     try {
       set({ loading: true });
-
-      //  gọi api
       await authService.signUp(username, password, email, firstName, lastName);
-
-      toast.success("Registration successful! You will be redirected to the login page");
+      toast.success("Đăng ký thành công! Bạn sẽ được chuyển đến trang đăng nhập");
     } catch (error) {
       console.error(error);
-      toast.error("Registration failed");
+      toast.error("Đăng ký thất bại");
     } finally {
       set({ loading: false });
     }
@@ -35,16 +32,28 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   signIn: async (username, password) => {
     try {
       set({ loading: true });
-
       const { accessToken } = await authService.signIn(username, password);
       get().setAccessToken(accessToken);
-
       await get().fetchMe();
-
-      toast.success("Welcome back!");
+      toast.success("Chào mừng quay lại!");
     } catch (error) {
       console.error(error);
-      toast.error("Login failed!");
+      toast.error("Đăng nhập thất bại!");
+    } finally {
+      set({ loading: false });
+    }
+  },
+
+  googleSignIn: async (credential) => {
+    try {
+      set({ loading: true });
+      const { accessToken } = await authService.googleSignIn(credential);
+      get().setAccessToken(accessToken);
+      await get().fetchMe();
+      toast.success("Chào mừng!");
+    } catch (error) {
+      console.error(error);
+      toast.error("Đăng nhập Google thất bại!");
     } finally {
       set({ loading: false });
     }
@@ -54,10 +63,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       get().clearState();
       await authService.signOut();
-      toast.success("Logout successful!");
+      toast.success("Đăng xuất thành công!");
     } catch (error) {
       console.error(error);
-      toast.error("An error occurred while logging out. Please try again!");
+      toast.error("Có lỗi khi đăng xuất. Vui lòng thử lại!");
     }
   },
 
@@ -65,12 +74,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       set({ loading: true });
       const user = await authService.fetchMe();
-
       set({ user });
     } catch (error) {
       console.error(error);
       set({ user: null, accessToken: null });
-      toast.error("An error occurred while retrieving user data. Please try again!");
+      toast.error("Có lỗi khi lấy thông tin người dùng. Vui lòng thử lại!");
     } finally {
       set({ loading: false });
     }
@@ -81,16 +89,41 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({ loading: true });
       const { user, fetchMe, setAccessToken } = get();
       const accessToken = await authService.refresh();
-
       setAccessToken(accessToken);
-
       if (!user) {
         await fetchMe();
       }
     } catch (error) {
       console.error(error);
-      toast.error("Your login session has expired. Please log in again!");
       get().clearState();
+    } finally {
+      set({ loading: false });
+    }
+  },
+
+  forgotPassword: async (email) => {
+    try {
+      set({ loading: true });
+      await authService.forgotPassword(email);
+      toast.success("Nếu email tồn tại, link đặt lại mật khẩu đã được gửi!");
+    } catch (error) {
+      console.error(error);
+      toast.error("Có lỗi xảy ra. Vui lòng thử lại!");
+    } finally {
+      set({ loading: false });
+    }
+  },
+
+  resetPassword: async (token, password) => {
+    try {
+      set({ loading: true });
+      await authService.resetPassword(token, password);
+      toast.success("Đặt lại mật khẩu thành công! Vui lòng đăng nhập lại.");
+      return true;
+    } catch (error) {
+      console.error(error);
+      toast.error("Link đặt lại mật khẩu không hợp lệ hoặc đã hết hạn!");
+      return false;
     } finally {
       set({ loading: false });
     }

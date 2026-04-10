@@ -9,7 +9,7 @@ import userRouter from './routes/userRoute.js';
 import convertRouter from './routes/convertRoute.js';
 import historyRouter from './routes/historyRoute.js';
 
-dotenv.config();
+dotenv.config({ override: true }); // override system env vars (e.g. NODE_ENV)
 
 const app = express();
 const PORT = process.env.PORT || 5001;

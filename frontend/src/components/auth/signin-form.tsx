@@ -8,6 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Label } from "../ui/label";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useNavigate } from "react-router";
+import { GoogleLogin } from "@react-oauth/google";
 
 const signInSchema = z.object({
   username: z.string().min(3, "Tên đăng nhập phải có ít nhất 3 ký tự"),
@@ -17,7 +18,7 @@ const signInSchema = z.object({
 type SignInFormValues = z.infer<typeof signInSchema>;
 
 export function SigninForm({ className, ...props }: React.ComponentProps<"div">) {
-  const { signIn } = useAuthStore();
+  const { signIn, googleSignIn } = useAuthStore();
   const navigate = useNavigate();
   const {
     register,
@@ -33,42 +34,49 @@ export function SigninForm({ className, ...props }: React.ComponentProps<"div">)
     navigate("/");
   };
 
+  const handleGoogleSuccess = async (credentialResponse: { credential?: string }) => {
+    if (!credentialResponse.credential) return;
+    await googleSignIn(credentialResponse.credential);
+    navigate("/");
+  };
+
   return (
-    <div
-      className={cn("flex flex-col gap-6", className)}
-      {...props}
-    >
+    <div className={cn("flex flex-col gap-6", className)} {...props}>
       <Card className="overflow-hidden p-0 border-border">
         <CardContent className="grid p-0 md:grid-cols-2">
-          <form
-            className="p-6 md:p-8"
-            onSubmit={handleSubmit(onSubmit)}
-          >
+          <form className="p-6 md:p-8" onSubmit={handleSubmit(onSubmit)}>
             <div className="flex flex-col gap-6">
               {/* header - logo */}
               <div className="flex flex-col items-center text-center gap-2">
-                <a
-                  href="/"
-                  className="mx-auto block w-fit text-center"
-                >
-                  <img
-                    src="/logo.svg"
-                    alt="logo"
-                  />
+                <a href="/" className="mx-auto block w-fit text-center">
+                  <img src="/logo.svg" alt="logo" />
                 </a>
-
                 <h1 className="text-2xl font-bold">Chào mừng quay lại</h1>
                 <p className="text-muted-foreground text-balance">
                   Đăng nhập vào tài khoản Moji của bạn
                 </p>
               </div>
 
+              {/* Google Sign In */}
+              <div className="flex justify-center">
+                <GoogleLogin
+                  onSuccess={handleGoogleSuccess}
+                  onError={() => {}}
+                  useOneTap={false}
+                  width="100%"
+                />
+              </div>
+
+              {/* divider */}
+              <div className="relative flex items-center gap-3 text-xs text-muted-foreground">
+                <div className="flex-1 border-t border-border" />
+                <span>hoặc</span>
+                <div className="flex-1 border-t border-border" />
+              </div>
+
               {/* username */}
               <div className="flex flex-col gap-3">
-                <Label
-                  htmlFor="username"
-                  className="block text-sm"
-                >
+                <Label htmlFor="username" className="block text-sm">
                   Tên đăng nhập
                 </Label>
                 <Input
@@ -78,47 +86,37 @@ export function SigninForm({ className, ...props }: React.ComponentProps<"div">)
                   {...register("username")}
                 />
                 {errors.username && (
-                  <p className="text-destructive text-sm">
-                    {errors.username.message}
-                  </p>
+                  <p className="text-destructive text-sm">{errors.username.message}</p>
                 )}
               </div>
 
               {/* password */}
               <div className="flex flex-col gap-3">
-                <Label
-                  htmlFor="password"
-                  className="block text-sm"
-                >
-                  Mật khẩu
-                </Label>
-                <Input
-                  type="password"
-                  id="password"
-                  {...register("password")}
-                />
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="password" className="block text-sm">
+                    Mật khẩu
+                  </Label>
+                  <a
+                    href="/forgot-password"
+                    className="text-sm text-muted-foreground underline underline-offset-4 hover:text-primary"
+                  >
+                    Quên mật khẩu?
+                  </a>
+                </div>
+                <Input type="password" id="password" {...register("password")} />
                 {errors.password && (
-                  <p className="text-destructive text-sm">
-                    {errors.password.message}
-                  </p>
+                  <p className="text-destructive text-sm">{errors.password.message}</p>
                 )}
               </div>
 
               {/* nút đăng nhập */}
-              <Button
-                type="submit"
-                className="w-full"
-                disabled={isSubmitting}
-              >
+              <Button type="submit" className="w-full" disabled={isSubmitting}>
                 Đăng nhập
               </Button>
 
               <div className="text-center text-sm">
                 Chưa có tài khoản?{" "}
-                <a
-                  href="/signup"
-                  className="underline underline-offset-4"
-                >
+                <a href="/signup" className="underline underline-offset-4">
                   Đăng ký
                 </a>
               </div>
@@ -133,7 +131,7 @@ export function SigninForm({ className, ...props }: React.ComponentProps<"div">)
           </div>
         </CardContent>
       </Card>
-      <div className=" text-xs text-balance px-6 text-center *:[a]:hover:text-primary text-muted-foreground *:[a]:underline *:[a]:underline-offetset-4">
+      <div className="text-xs text-balance px-6 text-center *:[a]:hover:text-primary text-muted-foreground *:[a]:underline *:[a]:underline-offetset-4">
         Bằng cách tiếp tục, bạn đồng ý với <a href="#">Điều khoản dịch vụ</a> và{" "}
         <a href="#">Chính sách bảo mật</a> của chúng tôi.
       </div>

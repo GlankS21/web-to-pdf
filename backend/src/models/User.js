@@ -3,14 +3,18 @@ import mongoose from "mongoose";
 const userSchema = new mongoose.Schema({
         username: {
             type: String,
-            require: true,
-            unique: true, 
-            trim: true, // bỏ khoảng trắng
-            lowercase: true
+            unique: true,
+            trim: true,
+            lowercase: true,
+            sparse: true,
         },
         hashedPassword: {
             type: String,
-            required: true
+        },
+        googleId: {
+            type: String,
+            unique: true,
+            sparse: true,
         },
         email: {
             type: String,
@@ -19,22 +23,16 @@ const userSchema = new mongoose.Schema({
             trim: true,
             lowercase: true
         },
-        displayName: {
-            type: String, 
-            required: true,
-            trim: true
-        },
-        avatarUrl: {
+        passwordResetToken: {
             type: String,
         },
-        avatarID: {
-            type: String, 
+        passwordResetExpires: {
+            type: Date,
         }
     },
     {
-        timestamps: true, 
+        timestamps: true,
     }
 );
-
 const User = mongoose.model("User", userSchema);
-export default User; 
+export default User;
