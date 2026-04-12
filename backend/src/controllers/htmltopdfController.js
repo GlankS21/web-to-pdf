@@ -5,28 +5,24 @@ import { withBrowser } from '../libs/puppeteerUtils.js';
 import { buildHeaderTemplate, buildFooterTemplate } from '../libs/pdftemplates.js';
 import { saveHistory, UPLOADS_DIR } from '../libs/fileutils.js';
 import { saveSelectors, saveHeaderFooter } from '../libs/convertmemory.js';
-import { MOBILE_UA, MOBILE_VP, PAPER_W, PAPER_H, removeBlankPages } from '../libs/pdfUtils.js';
+import { MOBILE_UA, MOBILE_VP, PAPER_W, PAPER_H, removeBlankPages, injectPageBreak } from '../libs/pdfUtils.js';
 
 export const htmlToPdf = async (req, res) => {
   const { html, options = {}, headerFooter, viewportWidth, blockedSelectors, sourceUrl } = req.body;
   if (!html?.trim()) return res.status(400).json({ message: 'html is required' });
 
   try {
-    const currentDate = new Date().toLocaleDateString();
     const filename = options.filename || `html-export-${Date.now()}.pdf`;
 
     const format      = options.format || 'A4';
     const landscape   = options.landscape || false;
-    const marginLeft  = parseInt(options.marginLeft  || '40') || 40;
-    const marginRight = parseInt(options.marginRight || '40') || 40;
     const mobile      = options.mobile === true;
 
     const paperW   = landscape ? (PAPER_H[format] ?? 1123) : (PAPER_W[format] ?? 794);
-    const contentW = Math.max(paperW - marginLeft - marginRight, 200);
-    const vpWidth  = viewportWidth || (mobile ? MOBILE_VP : contentW);
-    const pdfScale = mobile ? Math.min(contentW / MOBILE_VP, 2) : (options.scale || 1);
+    const viewportW = Math.max(paperW, 1200);
+    const vpWidth  = viewportWidth || (mobile ? MOBILE_VP : viewportW);
 
-    console.log(`[htmlToPdf] format=${format} mobile=${mobile} vpWidth=${vpWidth} scale=${pdfScale}`);
+    console.log(`[htmlToPdf] format=${format} mobile=${mobile} vpWidth=${vpWidth}`);
 
     const pdfBuffer = await withBrowser(async (_browser, page) => {
       await page.emulateMediaType('screen');
@@ -48,23 +44,22 @@ export const htmlToPdf = async (req, res) => {
           }
         `,
       });
+      if (options.pageBreak) await injectPageBreak(page);
 
       const raw = await page.pdf({
         format,
         landscape,
-        scale: pdfScale,
-        printBackground: options.printBackground ?? true,
         margin: {
-          top: options.marginTop || '80px',
-          right: marginRight + 'px',
-          bottom: options.marginBottom || '80px',
-          left: marginLeft + 'px',
+          top: options.marginTop || '20mm',
+          right: options.marginRight || '10mm',
+          bottom: options.marginBottom || '20mm',
+          left: options.marginLeft || '10mm',
         },
         displayHeaderFooter: options.displayHeaderFooter ?? true,
         headerTemplate: buildHeaderTemplate(headerFooter),
-        footerTemplate: buildFooterTemplate(headerFooter ?? {}, currentDate),
+        footerTemplate: buildFooterTemplate(headerFooter),
       });
-      return removeBlankPages(raw);
+      return options.pageBreak ? removeBlankPages(raw) : raw;
     });
 
     const sessionId = req.cookies?.sessionId;
@@ -75,7 +70,7 @@ export const htmlToPdf = async (req, res) => {
 
     if (req.user?._id) {
       const filePath = path.join(UPLOADS_DIR, `${req.user._id}-${Date.now()}.pdf`);
-      fs.writeFileSync(filePath, pdfBuffer);
+      await fs.promises.writeFile(filePath, pdfBuffer);
       await saveHistory(req.user._id, 'html-to-pdf', filename, filePath, sourceUrl);
     }
 

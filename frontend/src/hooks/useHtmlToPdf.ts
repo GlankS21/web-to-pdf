@@ -8,10 +8,10 @@ const API = `${import.meta.env.MODE === 'development' ? 'http://localhost:5001/a
 type MediaItem = { type: 'img'; src: string } | { type: 'svg'; content: string }
 
 export const HTML_PDF_DEFAULT_SETTINGS: PdfSettings = {
-  filename: '', format: 'A4', landscape: false, scale: 1,
-  printBackground: true, marginTop: '80px', marginRight: '40px',
-  marginBottom: '80px', marginLeft: '40px',
-  displayHeaderFooter: true, acceptCookies: false,
+  filename: '', format: 'A4', landscape: false,
+  marginTop: '20mm', marginRight: '10mm',
+  marginBottom: '20mm', marginLeft: '10mm',
+  displayHeaderFooter: true, pageBreak: false,
 }
 export const HTML_HF_DEFAULT: HeaderFooterConfig = { headerText: '', footerText: '', logoBase64: '', logoMime: '' }
 

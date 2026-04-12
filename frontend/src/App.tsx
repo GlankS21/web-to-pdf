@@ -7,6 +7,9 @@ import WebToImage from './pages/WebToImage';
 import History from './pages/HistoryPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
+import TermsPage from './pages/TermsPage';
+import PrivacyPolicyPage from './pages/PrivacyPolicyPage';
+import AboutPage from './pages/AboutPage';
 import { Toaster } from 'sonner';
 import ProtectedRoute from './components/auth/ProtectedRoute';
 import { useAuthStore } from './stores/useAuthStore';
@@ -33,9 +36,15 @@ function App() {
           <Route path='/reset-password' element={<ResetPasswordPage />} />
           <Route path='/htmltopdf' element={<HtmlToPdf />} />
           <Route path='/webtoimg' element={<WebToImage />} />
-          <Route path='/history' element={<History />} />
+          <Route path='/terms' element={<TermsPage />} />
+          <Route path='/privacy' element={<PrivacyPolicyPage />} />
+          <Route path='/about' element={<AboutPage />} />
           <Route path='/' element={<ConvertPage />} />
-          <Route element={<ProtectedRoute />} />
+
+          {/* Protected routes */}
+          <Route element={<ProtectedRoute />}>
+            <Route path='/history' element={<History />} />
+          </Route>
         </Routes>
       </BrowserRouter>
     </>

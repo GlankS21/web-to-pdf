@@ -10,10 +10,10 @@ const BASE = import.meta.env.MODE === 'development'
 const API = `${BASE}/convert`
 
 export const PDF_DEFAULT_SETTINGS: PdfSettings = {
-  filename: '', format: 'A4', landscape: false, scale: 1,
-  printBackground: true, marginTop: '80px', marginRight: '40px',
-  marginBottom: '80px', marginLeft: '40px',
-  displayHeaderFooter: true, acceptCookies: true,
+  filename: '', format: 'A4', landscape: false,
+  marginTop: '20mm', marginRight: '10mm',
+  marginBottom: '20mm', marginLeft: '10mm',
+  displayHeaderFooter: true, pageBreak: false,
 }
 export const HF_DEFAULT: HeaderFooterConfig = { headerText: '', footerText: '', logoBase64: '', logoMime: '' }
 
@@ -91,7 +91,7 @@ export function useUrlToPdf() {
     const result = validateUrl(url)
     if (!result.ok) { setUrlError(result.error); return }
     setUrlError(null); setLoading('preview'); setPdfPreview(null); setPreviewHtml(null)
-    blockMode.setBlockedSelectors([]); blockMode.setIsBlockMode(false); setLogs([])
+    blockMode.setIsBlockMode(false); setLogs([])
     try {
       const response = await fetch(`${BASE}/convert/preview`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',

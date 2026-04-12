@@ -4,7 +4,7 @@ const sessionSchema = new mongoose.Schema({
     userId: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User',
-        require: true,
+        required: true,
         index: true
     },
     refreshToken:{

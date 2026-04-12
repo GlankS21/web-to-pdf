@@ -14,10 +14,12 @@ export const buildHeaderTemplate = ({ headerText, logoBase64, logoMime } = {}) =
     </div>`;
 };
 
-export const buildFooterTemplate = ({ footerText } = {}, currentDate) => {
+export const buildFooterTemplate = ({ footerText } = {}) => {
   const left = footerText
     ? `<span style="font-size:9px;color:#666;">${footerText}</span>`
-    : `<span style="font-size:9px;color:#666;">${currentDate}</span>`;
+    : '';
+
+  if (!left) return '<span></span>';
 
   return `
     <div style="width:100%;display:flex;align-items:center;justify-content:space-between;padding:4px 40px;">

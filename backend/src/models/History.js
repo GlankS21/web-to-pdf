@@ -29,4 +29,5 @@ const conversionHistorySchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+conversionHistorySchema.index({ createdAt: 1 });
 export default mongoose.model('ConversionHistory', conversionHistorySchema);

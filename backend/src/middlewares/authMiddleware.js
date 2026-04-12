@@ -11,19 +11,24 @@ export const protectedRoute = (req, res, next) => {
         }
 
         jwt.verify(token, process.env.ACCESS_TOKEN_SECRET, async(err, decodedUser) =>{
-            if(err){
-                console.error(err);
-                return res.status(403).json({message: "Access token het han "});
-            }
+            try {
+                if(err){
+                    console.error(err);
+                    return res.status(403).json({message: "Access token expired"});
+                }
 
-            const user = await User.findById(decodedUser.userId).select('-hashedPassword');
+                const user = await User.findById(decodedUser.userId).select('-hashedPassword');
 
-            if(!user){
-                return res.status(404).json({message: 'User da ton tai'});
+                if(!user){
+                    return res.status(404).json({message: 'User not found'});
+                }
+
+                req.user = user;
+                next();
+            } catch(error) {
+                console.error('Error verifying token:', error);
+                res.status(500).json({message: "Server error"});
             }
-            
-            req.user = user;
-            next();
         });
     }
     catch(error){

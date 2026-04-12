@@ -22,7 +22,7 @@ export const authService = {
   },
 
   fetchMe: async () => {
-    const res = await api.get("/users/me");
+    const res = await api.get("/auth/me");
     return res.data.user;
   },
 

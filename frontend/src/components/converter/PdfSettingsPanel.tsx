@@ -24,14 +24,8 @@ const PdfSettingsPanel: React.FC<Props> = ({ options, headerFooter, onChange, on
         <span className="opt-label">Format</span>
         <select className="opt-select" value={options.format}
           onChange={e => onChange('format', e.target.value as PdfFormat)}>
-          {(['A4', 'A3', 'A5', 'Letter', 'Legal'] as PdfFormat[]).map(f => <option key={f}>{f}</option>)}
+          {(['A4', 'A3', 'Letter', 'Legal'] as PdfFormat[]).map(f => <option key={f}>{f}</option>)}
         </select>
-      </div>
-      <div className="opt-row">
-        <span className="opt-label">Zoom (%)</span>
-        <input className="opt-input" type="number" min={10} max={200} step={10}
-          value={Math.round(options.scale * 100)}
-          onChange={e => onChange('scale', parseInt(e.target.value) / 100)} />
       </div>
     </div>
 
@@ -42,16 +36,12 @@ const PdfSettingsPanel: React.FC<Props> = ({ options, headerFooter, onChange, on
         <button className={`opt-toggle ${options.landscape ? 'on' : ''}`} onClick={() => onChange('landscape', !options.landscape)} />
       </div>
       <div className="opt-row">
-        <span className="opt-label">Background</span>
-        <button className={`opt-toggle ${options.printBackground ? 'on' : ''}`} onClick={() => onChange('printBackground', !options.printBackground)} />
-      </div>
-      <div className="opt-row">
         <span className="opt-label">Header/footer</span>
         <button className={`opt-toggle ${options.displayHeaderFooter ? 'on' : ''}`} onClick={() => onChange('displayHeaderFooter', !options.displayHeaderFooter)} />
       </div>
       <div className="opt-row">
-        <span className="opt-label">Accept cookies</span>
-        <button className={`opt-toggle ${options.acceptCookies ? 'on' : ''}`} onClick={() => onChange('acceptCookies', !options.acceptCookies)} />
+        <span className="opt-label">Page break</span>
+        <button className={`opt-toggle ${options.pageBreak ? 'on' : ''}`} onClick={() => onChange('pageBreak', !options.pageBreak)} />
       </div>
     </div>
 
@@ -60,7 +50,10 @@ const PdfSettingsPanel: React.FC<Props> = ({ options, headerFooter, onChange, on
       {(['marginTop', 'marginRight', 'marginBottom', 'marginLeft'] as const).map(k => (
         <div className="opt-row" key={k}>
           <span className="opt-label">{k.replace('margin', '')}</span>
-          <input className="opt-input" value={options[k]} onChange={e => onChange(k, e.target.value)} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <input className="opt-input" value={options[k].replace('mm', '')} onChange={e => onChange(k, e.target.value + 'mm')} />
+            <span style={{ fontSize: '12px', color: '#666' }}>mm</span>
+          </div>
         </div>
       ))}
     </div>

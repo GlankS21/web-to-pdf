@@ -57,7 +57,7 @@ export const urlToImage = async (req, res) => {
 
     if (req.user?._id) {
       const filePath = path.join(UPLOADS_DIR, `${req.user._id}-${Date.now()}.${format}`);
-      fs.writeFileSync(filePath, imageBuffer);
+      await fs.promises.writeFile(filePath, imageBuffer);
       await saveHistory(req.user._id, 'url-to-image', filename, filePath, url);
     }
 

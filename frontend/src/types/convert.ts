@@ -2,7 +2,7 @@
    Primitive / shared value types
 ───────────────────────────────────────────────────── */
 
-export type PdfFormat = 'A4' | 'A3' | 'A5' | 'Letter' | 'Legal'
+export type PdfFormat = 'A4' | 'A3' | 'Letter' | 'Legal'
 
 export type ImageFormat = 'png' | 'jpeg' | 'webp'
 
@@ -57,14 +57,12 @@ export interface PdfSettings {
   filename: string
   format: PdfFormat
   landscape: boolean
-  scale: number
-  printBackground: boolean
   marginTop: string
   marginRight: string
   marginBottom: string
   marginLeft: string
   displayHeaderFooter: boolean
-  acceptCookies: boolean
+  pageBreak: boolean
 }
 
 export interface ImageSettings {

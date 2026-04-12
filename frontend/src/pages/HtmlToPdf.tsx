@@ -1,6 +1,7 @@
 import React from 'react'
 import NavBar from '../components/NavBar'
 import Footer from '../components/Footer'
+import HtmlHero from '../components/converter/HtmlHero'
 import PdfSettingsPanel from '../components/converter/PdfSettingsPanel'
 import HtmlInput from '../components/converter/HtmlInput'
 import { IcoDownload } from '../components/converter/icons'
@@ -20,20 +21,15 @@ const HtmlToPdfPage: React.FC = () => {
       <div className="cvt-page">
         <NavBar active="html-pdf" />
 
+        <HtmlHero
+          mode={mode} htmlContent={htmlContent} loading={loading}
+          onModeChange={setMode} onContentChange={setHtmlContent}
+          onFileUpload={handleFileUpload} onConvert={handleGenerate}
+        />
+
         <div className="cvt-center">
           <div className="cvt-card">
-            {/* card header */}
-            <div className="cvt-card-hd">
-              <div>
-                <div className="cvt-hd-title">HTML to PDF</div>
-                <div className="cvt-hd-sub">Convert raw HTML markup to a PDF document</div>
-              </div>
-              <div className="cvt-hd-badge" style={{ marginLeft: 'auto' }}>
-                <span className="cvt-hd-badge-dot" />Up to 5 MB
-              </div>
-            </div>
-
-            <div className="cvt-body" style={{ minHeight: 560 }}>
+            <div className="cvt-body">
               <PdfSettingsPanel
                 options={options} headerFooter={headerFooter}
                 onChange={opt} onHeaderFooterChange={setHeaderFooter} onLogoUpload={handleLogoUpload}
@@ -59,13 +55,6 @@ const HtmlToPdfPage: React.FC = () => {
                           {mediaItems.length} media
                         </span>
                       )}
-                      <div style={{ marginLeft: 'auto' }}>
-                        <button className="btn-primary" onClick={handleGenerate}
-                          disabled={loading || !htmlContent.trim()} style={{ padding: '6px 16px' }}>
-                          {loading ? <span className="app-spinner" /> : <IcoDownload />}
-                          {loading ? 'Generating…' : 'Export PDF'}
-                        </button>
-                      </div>
                     </>
                   )}
                 </div>

@@ -23,7 +23,7 @@ export const removeBlankPages = async (pdfBuffer) => {
         const obj = doc.context.lookup(ref);
         if (obj instanceof PDFRawStream) totalSize += obj.contents.length;
       }
-      if (totalSize < 80) blankIndices.push(i);
+      if (totalSize < 300) blankIndices.push(i);
     } catch {}
   }
 
@@ -37,14 +37,21 @@ export const MOBILE_UA =
 
 export const MOBILE_VP = 480;
 
-export const PAPER_W = { A4: 794, A3: 1123, A5: 559, Letter: 816, Legal: 816 };
-export const PAPER_H = { A4: 1123, A3: 1587, A5: 794, Letter: 1056, Legal: 1344 };
+export const PAPER_W = { A4: 794, A3: 1123, Letter: 816, Legal: 816 };
+export const PAPER_H = { A4: 1123, A3: 1587, Letter: 1056, Legal: 1344 };
 
 const BASE_PDF_CSS = `
   html, body {
     background: #ffffff !important;
     background-color: #ffffff !important;
     background-image: none !important;
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+  }
+  body > *:first-of-type, body > *:first-of-type * {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+    page-break-before: auto !important;
   }
   *, *::before, *::after {
     transition: none !important;
@@ -171,5 +178,33 @@ export const disableAnimationsOnNewDocument = async (page) => {
       s.textContent = '*, *::before, *::after { transition-duration: 0.001ms !important; animation-duration: 0.001ms !important; animation-delay: 0s !important; }';
       document.head?.appendChild(s);
     });
+  });
+};
+
+export const injectPageBreak = async (page) => {
+  await page.addStyleTag({
+    content: `
+      p, div, section, article, aside, main, blockquote, pre, figure, figcaption, table, ul, ol, dl {
+        page-break-inside: avoid !important;
+      }
+      h1, h2, h3, h4, h5, h6 {
+        page-break-after: avoid !important;
+        page-break-inside: avoid !important;
+      }
+      img, svg, canvas, video {
+        max-width: 100% !important;
+        max-height: 90vh !important;
+        page-break-inside: auto !important;
+      }
+      main > *, section > *, article > *, .container > *, [class*="content"] > * {
+        max-height: 85vh !important;
+        overflow: visible !important;
+      }
+      main > *:not(p):not(h1):not(h2):not(h3):not(h4):not(h5):not(h6),
+      section > *:not(p):not(h1):not(h2):not(h3):not(h4):not(h5):not(h6),
+      article > *:not(p):not(h1):not(h2):not(h3):not(h4):not(h5):not(h6) {
+        page-break-inside: auto !important;
+      }
+    `,
   });
 };

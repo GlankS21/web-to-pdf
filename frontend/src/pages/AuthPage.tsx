@@ -152,7 +152,8 @@ const AuthPage: React.FC = () => {
     if (suForm.password.length < 6) return setSuError('Password must be at least 6 characters')
     setSuError(null)
     await signUp(suForm.username, suForm.password, suForm.email, '', '')
-    if (!useAuthStore.getState().loading) navigate('/signin')
+    // Only navigate on successful sign-up (no user means signup failed)
+    if (!useAuthStore.getState().loading && !useAuthStore.getState().user) navigate('/signin')
   }
 
   const handleGoogle = async (res: { credential?: string }) => {

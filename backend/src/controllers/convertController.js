@@ -4,43 +4,9 @@ import { withBrowser, gotoPage } from '../libs/puppeteerUtils.js';
 import { buildHeaderTemplate, buildFooterTemplate } from '../libs/pdftemplates.js';
 import { createFilename, saveHistory, UPLOADS_DIR } from '../libs/fileutils.js';
 import { toUrlPattern, setPreview, getPreviewHtml, saveSelectors, getSavedSelectors, saveHeaderFooter, getSavedHeaderFooter } from '../libs/convertmemory.js';
-import { MOBILE_UA, MOBILE_VP, PAPER_W, PAPER_H, injectPdfPreset, disableAnimationsOnNewDocument, removeBlankPages } from '../libs/pdfUtils.js';
+import { MOBILE_UA, MOBILE_VP, PAPER_W, PAPER_H, injectPdfPreset, disableAnimationsOnNewDocument, injectPageBreak, removeBlankPages } from '../libs/pdfUtils.js';
 
 /* ── Shared ── */
-
-const COOKIE_TEXTS = [
-  'accept all', 'accept cookies', 'allow all', 'allow cookies',
-  'i agree', 'agree', 'accept', 'ok', 'got it', 'i understand',
-  'continue', 'consent', 'confirm',
-  'принять все', 'принять', 'согласен', 'хорошо', 'ок',
-];
-
-const COOKIE_SELECTORS = [
-  '[id*="cookie"] button', '[class*="cookie"] button',
-  '[id*="consent"] button', '[class*="consent"] button',
-  '[id*="gdpr"] button', '[class*="gdpr"] button',
-  '[id*="banner"] button', '[class*="banner"] button',
-  '[id*="notice"] button', '[class*="notice"] button',
-  'button', 'a[role="button"]', '[role="button"]',
-];
-
-const acceptCookies = async (page) => {
-  try {
-    await new Promise(r => setTimeout(r, 500));
-    const clicked = await Promise.race([
-      page.evaluate((texts, selectors) => {
-        for (const sel of selectors)
-          for (const el of document.querySelectorAll(sel)) {
-            const t = el.textContent.trim().toLowerCase();
-            if (t && texts.some(kw => t.includes(kw))) { el.click(); return true; }
-          }
-        return false;
-      }, COOKIE_TEXTS, COOKIE_SELECTORS),
-      new Promise(r => setTimeout(() => r(false), 2000)),
-    ]).catch(() => false);
-    if (clicked) await new Promise(r => setTimeout(r, 1000));
-  } catch {}
-};
 
 const applyBlockedSelectors = async (page, selectors) => {
   if (!selectors?.length) return;
@@ -91,10 +57,6 @@ export const previewWebsite = async (req, res) => {
     const html = await withBrowser(async (_browser, page) => {
       if (mobile) await page.setUserAgent(MOBILE_UA);
       await gotoPage(page, url, { log, fast: true });
-
-      log('[preview] accepting cookies...');
-      await acceptCookies(page);
-      await new Promise(r => setTimeout(r, 500));
 
       log('[preview] processing HTML...');
       // Absolutify URLs
@@ -267,39 +229,34 @@ export const urlToPdf = async (req, res) => {
 
       const format = options.format || 'A4';
       const landscape = options.landscape || false;
-      const marginLeft = parseInt(options.marginLeft || '40') || 40;
-      const marginRight = parseInt(options.marginRight || '40') || 40;
       const paperW = landscape ? (PAPER_H[format] ?? 1123) : (PAPER_W[format] ?? 794);
-      const contentW = Math.max(paperW - marginLeft - marginRight, 200);
+      const viewportW = Math.max(paperW, 1200);
 
       if (options.mobile) {
         await page.setUserAgent(MOBILE_UA);
         await page.setViewport({ width: MOBILE_VP, height: 844 });
+      } else {
+        await page.setViewport({ width: viewportW, height: 900 });
       }
 
       await gotoPage(page, url);
-      if (options.acceptCookies !== false) await acceptCookies(page);
       await applyBlockedSelectors(page, blockedSelectors);
       await injectPdfPreset(page);
-
-      const pageTitle = await page.title();
-      const currentDate = new Date().toLocaleDateString();
-      const pdfScale = options.mobile ? Math.min(contentW / MOBILE_VP, 2) : (options.scale || 1.0);
+      if (options.pageBreak) await injectPageBreak(page);
 
       const raw = await page.pdf({
-        format, landscape, scale: pdfScale,
-        printBackground: options.printBackground !== false,
+        format, landscape,
         margin: {
-          top: options.marginTop || '80px',
-          right: marginRight + 'px',
-          bottom: options.marginBottom || '80px',
-          left: marginLeft + 'px',
+          top: options.marginTop || '20mm',
+          right: options.marginRight || '10mm',
+          bottom: options.marginBottom || '20mm',
+          left: options.marginLeft || '10mm',
         },
         displayHeaderFooter: options.displayHeaderFooter !== false,
-        headerTemplate: buildHeaderTemplate(hfConfig ?? { headerText: pageTitle }),
-        footerTemplate: buildFooterTemplate(hfConfig ?? {}, currentDate),
+        headerTemplate: buildHeaderTemplate(hfConfig),
+        footerTemplate: buildFooterTemplate(hfConfig),
       });
-      return removeBlankPages(raw);
+      return options.pageBreak ? removeBlankPages(raw) : raw;
     }, {
       extraArgs: ['--disable-blink-features=AutomationControlled', '--disable-dev-shm-usage'],
     });
@@ -308,7 +265,7 @@ export const urlToPdf = async (req, res) => {
 
     if (req.user?._id) {
       const filePath = path.join(UPLOADS_DIR, `${req.user._id}-${Date.now()}.pdf`);
-      fs.writeFileSync(filePath, pdfBuffer);
+      await fs.promises.writeFile(filePath, pdfBuffer);
       await saveHistory(req.user._id, 'url-to-pdf', filename, filePath, url);
     }
 

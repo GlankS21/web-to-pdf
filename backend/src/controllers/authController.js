@@ -1,7 +1,7 @@
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
-import nodemailer from 'nodemailer';
+import { Resend } from 'resend';
 import { OAuth2Client } from 'google-auth-library';
 import User from '../models/User.js';
 import Session from '../models/Session.js';
@@ -9,10 +9,7 @@ import Session from '../models/Session.js';
 const ACCESS_TOKEN_TTL = '30m';
 const REFRESH_TOKEN_TTL = 14 * 24 * 60 * 60 * 1000;
 
-// isProd và googleClient phải lazy vì dotenv.config() chạy sau khi ES module imports được resolve.
-function isProd() {
-  return process.env.NODE_ENV === 'production';
-}
+function isProd() {return process.env.NODE_ENV === 'production';}
 
 let _googleClient = null;
 function getGoogleClient() {
@@ -34,7 +31,6 @@ function createAccessToken(userId) {
   return jwt.sign({ userId }, process.env.ACCESS_TOKEN_SECRET, { expiresIn: ACCESS_TOKEN_TTL });
 }
 
-// ─── Sign Up ────────────────────────────────────────────────────────────────
 export const signUp = async (req, res) => {
   try {
     const { username, password, email } = req.body;
@@ -55,7 +51,6 @@ export const signUp = async (req, res) => {
   }
 };
 
-// ─── Sign In ────────────────────────────────────────────────────────────────
 export const signIn = async (req, res) => {
   try {
     const { username, password } = req.body;
@@ -86,7 +81,6 @@ export const signIn = async (req, res) => {
   }
 };
 
-// ─── Sign Out ───────────────────────────────────────────────────────────────
 export const signOut = async (req, res) => {
   try {
     const token = req.cookies?.refreshToken;
@@ -106,7 +100,6 @@ export const signOut = async (req, res) => {
   }
 };
 
-// ─── Refresh Token ──────────────────────────────────────────────────────────
 export const refreshToken = async (req, res) => {
   try {
     const token = req.cookies?.refreshToken;
@@ -124,7 +117,6 @@ export const refreshToken = async (req, res) => {
   }
 };
 
-// ─── Google Sign In ─────────────────────────────────────────────────────────
 export const googleSignIn = async (req, res) => {
   try {
     const { credential } = req.body;
@@ -175,7 +167,6 @@ export const googleSignIn = async (req, res) => {
   }
 };
 
-// ─── Forgot Password ────────────────────────────────────────────────────────
 export const forgotPassword = async (req, res) => {
   try {
     const { email } = req.body;
@@ -196,43 +187,34 @@ export const forgotPassword = async (req, res) => {
     const clientUrl = isProd() ? process.env.CLIENT_URL : 'http://localhost:5173';
     const resetLink = `${clientUrl}/reset-password?token=${rawToken}`;
 
-    const emailUser = process.env.EMAIL_USER;
-    const emailPass = (process.env.EMAIL_PASS || '').replace(/\s/g, ''); // xóa spaces trong app password
-
-    if (!emailUser || !emailPass) {
-      console.error('Email credentials not configured');
+    if (!process.env.RESEND_API_KEY) {
+      console.error('RESEND_API_KEY not configured');
       return res.status(500).json({ message: 'Email service not configured' });
     }
 
-    const transporter = nodemailer.createTransport({
-      host: 'smtp.gmail.com',
-      port: 587,
-      secure: false, // STARTTLS
-      requireTLS: true,
-      family: 4,     // force IPv4, tránh lỗi ENETUNREACH IPv6
-      auth: {
-        user: emailUser,
-        pass: emailPass,
-      },
-    });
+    const resend = new Resend(process.env.RESEND_API_KEY);
 
-    await transporter.sendMail({
-      from: `"Moji" <${emailUser}>`,
-      to: email,
-      subject: 'Đặt lại mật khẩu Moji',
-      html: `
-        <div style="font-family:sans-serif;max-width:480px;margin:auto">
-          <h2>Đặt lại mật khẩu</h2>
-          <p>Bạn đã yêu cầu đặt lại mật khẩu. Nhấn vào nút bên dưới để tiếp tục.</p>
-          <p>Link có hiệu lực trong <strong>15 phút</strong>.</p>
-          <a href="${resetLink}"
-             style="display:inline-block;padding:12px 24px;background:#000;color:#fff;border-radius:6px;text-decoration:none;margin:16px 0">
-            Đặt lại mật khẩu
-          </a>
-          <p>Nếu bạn không yêu cầu điều này, hãy bỏ qua email này.</p>
-        </div>
-      `,
-    });
+    try {
+      await resend.emails.send({
+        from: 'noreply@resend.dev',
+        to: email,
+        subject: 'Reset password Convert Webpage',
+        html: `
+          <div style="font-family:sans-serif;max-width:480px;margin:auto">
+            <h2>Reset password</h2>
+            <p>You have requested a password reset. Click the button below to continue.</p>
+            <p>The link is valid in <strong>15 minute</strong>.</p>
+            <a href="${resetLink}" style="display:inline-block;padding:12px 24px;background:#000;color:#fff;border-radius:6px;text-decoration:none;margin:16px 0">
+              Reset password
+            </a>
+            <p>If you haven't requested this, please disregard this email.</p>
+          </div>
+        `,
+      });
+    } catch (mailError) {
+      console.error('Email send error:', mailError.message);
+      throw mailError;
+    }
 
     return res.status(200).json({ message: 'If this email exists, a reset link has been sent' });
   } catch (error) {
@@ -241,7 +223,16 @@ export const forgotPassword = async (req, res) => {
   }
 };
 
-// ─── Reset Password ─────────────────────────────────────────────────────────
+export const getMe = async (req, res) => {
+  try {
+    const user = req.user;
+    return res.status(200).json({ user });
+  } catch (error) {
+    console.error("error getMe", error);
+    res.status(500).json({ message: "error" });
+  }
+};
+
 export const resetPassword = async (req, res) => {
   try {
     const { token, password } = req.body;
