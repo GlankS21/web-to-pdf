@@ -4,7 +4,7 @@ import NavBar from '../components/NavBar'
 import Footer from '../components/Footer'
 import SignInForm from '../components/auth/SignInForm'
 import SignUpForm from '../components/auth/SignUpForm'
-import AuthImagePanel from '../components/auth/AuthImagePanel'
+import AuthImagePanel from '../components/auth/AuthImage'
 
 const AuthPage: React.FC = () => {
   const location = useLocation()
@@ -13,31 +13,19 @@ const AuthPage: React.FC = () => {
   return (
     <div className="auth-page">
       <NavBar />
-
       <main className="auth-main">
-        {/* Clip container */}
-        <div className="auth-clip">
-          <div
-            className="auth-track"
-            style={{
-              transform: isSignUp ? 'translateX(-50%)' : 'translateX(0%)',
-            }}
-          >
-            {/* Sign-in slot */}
+        <div className={`auth-clip ${isSignUp ? 'signup' : 'signin'}`}>
+          <div className="auth-track" style={{ transform: isSignUp ? 'translateX(-50%)' : 'translateX(0%)',}}>
             <div className="auth-slot auth-slot--left">
               <SignInForm />
             </div>
-
-            {/* Sign-up slot */}
             <div className="auth-slot auth-slot--right">
               <SignUpForm />
             </div>
           </div>
-
           <AuthImagePanel isSignUp={isSignUp} />
         </div>
       </main>
-
       <Footer />
     </div>
   )
