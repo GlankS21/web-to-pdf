@@ -15,12 +15,17 @@ import ProtectedRoute from './components/auth/ProtectedRoute';
 import { useAuthStore } from './stores/useAuthStore';
 
 function App() {
-  const { refresh } = useAuthStore()
+  const { accessToken, refresh } = useAuthStore()
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
-    refresh().finally(() => setReady(true))
-  }, [])
+    // Chỉ refresh token nếu đã login (có accessToken)
+    if (accessToken) {
+      refresh().finally(() => setReady(true))
+    } else {
+      setReady(true)
+    }
+  }, [accessToken, refresh])
 
   if (!ready) return null
 

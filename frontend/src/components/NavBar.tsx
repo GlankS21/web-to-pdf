@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { Link } from 'react-router'
 import UserMenu from './UserMenu'
 
@@ -15,26 +15,53 @@ const LINKS: { label: string; href: string; key: NavPage | 'about' }[] = [
   { label: 'About',            href: '/about',     key: 'about'    },
 ]
 
-const NavBar: React.FC<NavBarProps> = ({ active }) => (
-  <header className="app-header">
-    <Link to="/" className="app-logo">
-      WEB<span>CONVERT</span>
-    </Link>
+const NavBar: React.FC<NavBarProps> = ({ active }) => {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
-    <nav className="app-nav">
-      {LINKS.map(({ label, href, key }) => (
-        <Link
-          key={key}
-          to={href}
-          className={`app-nav-link${active === key ? ' active' : ''}`}
-        >
-          {label}
-        </Link>
-      ))}
-    </nav>
+  const closeMenu = () => setMobileMenuOpen(false)
 
-    <UserMenu />
-  </header>
-)
+  return (
+    <header className="app-header">
+      <Link to="/" className="app-logo">
+        WEB<span>CONVERT</span>
+      </Link>
+
+      {/* Mobile menu toggle button */}
+      <button
+        className="app-nav-toggle"
+        onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+        aria-label="Toggle navigation menu"
+      >
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+
+      {/* Overlay to close menu when clicking outside */}
+      {mobileMenuOpen && (
+        <div
+          className="app-nav-overlay"
+          onClick={closeMenu}
+        />
+      )}
+
+      {/* Navigation menu */}
+      <nav className={`app-nav ${mobileMenuOpen ? 'open' : ''}`}>
+        {LINKS.map(({ label, href, key }) => (
+          <Link
+            key={key}
+            to={href}
+            className={`app-nav-link${active === key ? ' active' : ''}`}
+            onClick={closeMenu}
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
+
+      <UserMenu />
+    </header>
+  )
+}
 
 export default NavBar
