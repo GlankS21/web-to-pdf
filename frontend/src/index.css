@@ -835,6 +835,7 @@ input, select, textarea { font-family: inherit; }
   /* Auth page */
   .auth-main        { padding: 16px !important; }
   .auth-img-panel   { display: none !important; }
+  .auth-track       { width: 100% !important; }
   .auth-slot        { width: 100% !important; justify-content: center !important; }
   .auth-form        { width: 100% !important; max-width: 100% !important; padding: 40px 24px !important; }
 
