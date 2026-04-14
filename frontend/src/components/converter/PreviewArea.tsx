@@ -4,15 +4,12 @@ import { Ban, Undo, Download } from 'lucide-react'
 interface Props {
   loading: string | null
   previewHtml: string | null
-  /** For PDF pages: URL to blob for embedding */
   resultUrl: string | null
-  /** 'pdf' | 'image' — controls empty state icon/text and download label */
   resultType: 'pdf' | 'image'
   logs: string[]
   isBlockMode: boolean
   blockedSelectors: string[]
   iframeRef: React.RefObject<HTMLIFrameElement | null>
-  /** loading key name for the preview action */
   previewLoadingKey?: string
   downloadLabel?: string
   imageFormat?: string

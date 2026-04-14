@@ -8,14 +8,14 @@ interface Props {
 }
 
 const StepsSection: React.FC<Props> = ({ title = 'How it works', steps }) => (
-  <section className="cvt-steps">
-    <div className="cvt-steps-title">{title}</div>
-    <div className="cvt-steps-grid">
+  <section className="content-steps">
+    <h2>{title}</h2>
+    <div className="content-steps-grid">
       {steps.map((s, i) => (
-        <div key={i} className="cvt-step-card">
-          <div className="cvt-step-num">{s.num}</div>
-          <div className="cvt-step-title">{s.title}</div>
-          <div className="cvt-step-desc">{s.desc}</div>
+        <div key={i} className="content-step-card">
+          <h3>{s.num}</h3>
+          <p className="content-step-title">{s.title}</p>
+          <p className="desc">{s.desc}</p>
         </div>
       ))}
     </div>

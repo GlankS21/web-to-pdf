@@ -11,70 +11,67 @@ interface Props {
 }
 
 const PdfSettingsPanel: React.FC<Props> = ({ options, headerFooter, onChange, onHeaderFooterChange, onLogoUpload }) => (
-  <div className="cvt-side">
-    <div className="opt-group">
-      <div className="opt-group-label">Output</div>
-      <div className="opt-row">
-        <span className="opt-label">Filename</span>
-        <input className="opt-input" value={options.filename}
+  <div className="setting-side">
+    <div className="setting-group">
+      <p className="setting-group-title">Output</p>
+      <div className="setting-item">
+        <p>Filename</p>
+        <input className="setting-item-input" value={options.filename}
           onChange={e => onChange('filename', sanitizeFilename(e.target.value))}
           placeholder="auto" maxLength={200} />
       </div>
-      <div className="opt-row">
-        <span className="opt-label">Format</span>
-        <select className="opt-select" value={options.format}
+      <div className="setting-item">
+        <p>Format</p>
+        <select className="setting-item-select" value={options.format}
           onChange={e => onChange('format', e.target.value as PdfFormat)}>
           {(['A4', 'A3', 'Letter', 'Legal'] as PdfFormat[]).map(f => <option key={f}>{f}</option>)}
         </select>
       </div>
     </div>
 
-    <div className="opt-group">
-      <div className="opt-group-label">Layout</div>
-      <div className="opt-row">
-        <span className="opt-label">Landscape</span>
-        <button className={`opt-toggle ${options.landscape ? 'on' : ''}`} onClick={() => onChange('landscape', !options.landscape)} />
+    <div className="setting-group">
+      <div className="setting-group-title">Layout</div>
+      <div className="setting-item">
+        <p>Landscape</p>
+        <button className={`setting-item-toggle ${options.landscape ? 'on' : ''}`} onClick={() => onChange('landscape', !options.landscape)} />
       </div>
-      <div className="opt-row">
-        <span className="opt-label">Header/footer</span>
-        <button className={`opt-toggle ${options.displayHeaderFooter ? 'on' : ''}`} onClick={() => onChange('displayHeaderFooter', !options.displayHeaderFooter)} />
+      <div className="setting-item">
+        <p>Header/footer</p>
+        <button className={`setting-item-toggle ${options.displayHeaderFooter ? 'on' : ''}`} onClick={() => onChange('displayHeaderFooter', !options.displayHeaderFooter)} />
       </div>
-      <div className="opt-row">
-        <span className="opt-label">Page break</span>
-        <button className={`opt-toggle ${options.pageBreak ? 'on' : ''}`} onClick={() => onChange('pageBreak', !options.pageBreak)} />
+      <div className="setting-item">
+        <p>Page break</p>
+        <button className={`setting-item-toggle ${options.pageBreak ? 'on' : ''}`} onClick={() => onChange('pageBreak', !options.pageBreak)} />
       </div>
     </div>
 
-    <div className="opt-group">
-      <div className="opt-group-label">Margins</div>
+    <div className="setting-group">
+      <div className="setting-group-title">Margins</div>
       {(['marginTop', 'marginRight', 'marginBottom', 'marginLeft'] as const).map(k => (
-        <div className="opt-row" key={k}>
-          <span className="opt-label">{k.replace('margin', '')}</span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-            <input className="opt-input" value={options[k].replace('mm', '')} onChange={e => onChange(k, e.target.value + 'mm')} />
-            <span style={{ fontSize: '12px', color: '#666' }}>mm</span>
-          </div>
+        <div className="setting-item" key={k}>
+          <p>{k.replace('margin', '')}</p>
+          <input className="setting-item-input" value={options[k].replace('mm', '')} onChange={e => onChange(k, e.target.value + 'mm')} />
         </div>
       ))}
     </div>
 
     {options.displayHeaderFooter && (
-      <div className="opt-group">
-        <div className="opt-group-label">Header / Footer</div>
-        <div className="opt-row">
-          <span className="opt-label">Header</span>
-          <input className="opt-input" value={headerFooter.headerText}
+      <div className="setting-group">
+        <div className="setting-group-title">Header / Footer</div>
+        <div className="setting-item">
+          <p>Header</p>
+          <input className="setting-item-input" value={headerFooter.headerText}
             onChange={e => onHeaderFooterChange(p => ({ ...p, headerText: e.target.value }))}
             placeholder="text…" maxLength={200} />
         </div>
-        <div className="opt-row">
-          <span className="opt-label">Footer</span>
-          <input className="opt-input" value={headerFooter.footerText}
+        <div className="setting-item">
+          <p>Footer</p>
+          <input className="setting-item-input" value={headerFooter.footerText}
             onChange={e => onHeaderFooterChange(p => ({ ...p, footerText: e.target.value }))}
             placeholder="text…" maxLength={200} />
         </div>
-        <div className="opt-row">
-          <span className="opt-label">Logo</span>
+        <div className="setting-item">
+          <p>Logo</p>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
             {headerFooter.logoBase64 && (
               <img src={`data:${headerFooter.logoMime};base64,${headerFooter.logoBase64}`}

@@ -17,9 +17,7 @@ const ConvertPageLayout: React.FC<ConvertPageLayoutProps> = ({ navActive, hero, 
         <NavBar active={navActive} />
         <div className="content-center">
           {hero}
-          <div className="cvt-card">
-            <div className="cvt-body">{children}</div>
-          </div>
+          <div className="content-preview">{children}</div>
           {bottomSections}
         </div>
         <Footer />
