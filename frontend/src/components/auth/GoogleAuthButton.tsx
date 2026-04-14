@@ -7,7 +7,7 @@ interface GoogleAuthButtonProps {
 
 const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({ onSuccess }) => (
   <div className="auth-google">
-    <GoogleLogin onSuccess={onSuccess} width="100%" />
+    <GoogleLogin onSuccess={onSuccess} />
   </div>
 )
 

@@ -710,6 +710,12 @@ input, select, textarea { font-family: inherit; }
 
 .auth-google {
   margin-bottom: 18px;
+  display: flex;
+  justify-content: center;
+}
+
+.auth-google div {
+  width: 100%;
 }
 
 .auth-row {
