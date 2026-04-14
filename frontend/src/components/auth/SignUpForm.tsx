@@ -1,23 +1,13 @@
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useAuthStore } from '../../stores/useAuthStore'
-import FormLabel from './FormLabel'
-import FormInput from './FormInput'
-import ErrorAlert from './ErrorAlert'
-import PrimaryButton from './PrimaryButton'
-import AuthDivider from './AuthDivider'
-import GoogleAuthButton from './GoogleAuthButton'
+import { FormLabel, FormInput, ErrorAlert, PrimaryButton, AuthDivider, GoogleAuthButton,} from './AuthFormElements'
 
 const SignUpForm: React.FC = () => {
   const navigate = useNavigate()
   const { signUp, googleSignIn, loading } = useAuthStore()
 
-  const [form, setForm] = useState({
-    username: '',
-    email: '',
-    password: '',
-    confirm: '',
-  })
+  const [form, setForm] = useState({ username: '', email: '', password: '', confirm: '',})
   const [error, setError] = useState<string | null>(null)
 
   const handleSignUp = async () => {
@@ -40,52 +30,38 @@ const SignUpForm: React.FC = () => {
 
   return (
     <div className="auth-form">
-      <h1 className="auth-heading">Create an account</h1>
-      <p className="auth-sub">
-        Enter your information below to create your account
-      </p>
+      <h3 className="auth-heading">Create an account</h3>
+      <p className="auth-sub"> Enter your information below to create your account</p>
 
       <ErrorAlert message={error} />
-
-      <div style={{ marginBottom: 14 }}>
+      <div>
         <FormLabel>User name</FormLabel>
-        <FormInput
-          placeholder="Enter your user name"
-          value={form.username}
+        <FormInput placeholder="Enter your user name" value={form.username}
           onChange={(e) => setForm((p) => ({ ...p, username: e.target.value }))}
           autoComplete="username"
           spellCheck={false}
         />
       </div>
 
-      <div style={{ marginBottom: 14 }}>
+      <div>
         <FormLabel>Email</FormLabel>
-        <FormInput
-          type="email"
-          placeholder="Enter your email"
-          value={form.email}
+        <FormInput type="email" placeholder="Enter your email" value={form.email}
           onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
           autoComplete="email"
         />
       </div>
 
-      <div style={{ marginBottom: 14 }}>
+      <div>
         <FormLabel>Password</FormLabel>
-        <FormInput
-          type="password"
-          placeholder="••••••••"
-          value={form.password}
+        <FormInput type="password" placeholder="••••••••" value={form.password}
           onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))}
           autoComplete="new-password"
         />
       </div>
 
-      <div style={{ marginBottom: 18 }}>
+      <div>
         <FormLabel>Confirm password</FormLabel>
-        <FormInput
-          type="password"
-          placeholder="••••••••"
-          value={form.confirm}
+        <FormInput type="password" placeholder="••••••••" value={form.confirm}
           onChange={(e) => setForm((p) => ({ ...p, confirm: e.target.value }))}
           onKeyDown={(e) => e.key === 'Enter' && handleSignUp()}
           autoComplete="new-password"
@@ -101,10 +77,9 @@ const SignUpForm: React.FC = () => {
 
       <GoogleAuthButton onSuccess={handleGoogle} />
 
-      <p style={{ textAlign: 'center', fontSize: 13, color: 'var(--c-text-muted)' }}>
+      <p style={{ textAlign: 'center', fontSize: 13, color: 'var(--gray-text)' }}>
         Already have an account?{' '}
-        <button
-          className="auth-switch"
+        <button className="auth-switch"
           onClick={() => {
             setError(null)
             navigate('/signin')

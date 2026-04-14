@@ -1,12 +1,7 @@
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useAuthStore } from '../../stores/useAuthStore'
-import FormLabel from './FormLabel'
-import FormInput from './FormInput'
-import ErrorAlert from './ErrorAlert'
-import PrimaryButton from './PrimaryButton'
-import AuthDivider from './AuthDivider'
-import GoogleAuthButton from './GoogleAuthButton'
+import { FormLabel, FormInput, ErrorAlert, PrimaryButton, AuthDivider, GoogleAuthButton,} from './AuthFormElements'
 
 const SignInForm: React.FC = () => {
   const navigate = useNavigate()
@@ -31,30 +26,24 @@ const SignInForm: React.FC = () => {
 
   return (
     <div className="auth-form">
-      <h1 className="auth-heading">Login to your account</h1>
+      <h3 className="auth-heading">Login to your account</h3>
       <p className="auth-sub">
         Enter your user name and password below to login to your account
       </p>
 
       <ErrorAlert message={error} />
 
-      <div style={{ marginBottom: 14 }}>
+      <div>
         <FormLabel>User name</FormLabel>
-        <FormInput
-          placeholder="Enter your user name"
-          value={form.username}
-          onChange={(e) => setForm((p) => ({ ...p, username: e.target.value }))}
-          autoComplete="username"
-          spellCheck={false}
+        <FormInput placeholder="Enter your user name" value={form.username} 
+          onChange={(e) => setForm((p) => ({ ...p, username: e.target.value }))} 
+          autoComplete="username" spellCheck={false}
         />
       </div>
 
-      <div style={{ marginBottom: 10 }}>
+      <div>
         <FormLabel>Password</FormLabel>
-        <FormInput
-          type="password"
-          placeholder="••••••••"
-          value={form.password}
+        <FormInput type="password" placeholder="••••••••" value={form.password}
           onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))}
           onKeyDown={(e) => e.key === 'Enter' && handleSignIn()}
           autoComplete="current-password"
@@ -62,17 +51,10 @@ const SignInForm: React.FC = () => {
       </div>
 
       <div className="auth-row">
-        <label className="auth-remember">
-          <input
-            type="checkbox"
-            checked={remember}
-            onChange={(e) => setRemember(e.target.checked)}
-          />
-          Remember Me
-        </label>
-        <a href="/forgot-password" className="auth-forgot">
-          Forgot Password?
-        </a>
+        <p className="auth-remember">
+          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)}/> Remember Me
+        </p>
+        <a href="/forgot-password" className="auth-forgot"> Forgot Password? </a>
       </div>
 
       <PrimaryButton onClick={handleSignIn} disabled={loading}>
@@ -80,13 +62,11 @@ const SignInForm: React.FC = () => {
       </PrimaryButton>
 
       <AuthDivider />
-
       <GoogleAuthButton onSuccess={handleGoogle} />
 
-      <p style={{ textAlign: 'center', fontSize: 13, color: 'var(--c-text-muted)', marginBottom: 14 }}>
+      <p style={{ textAlign: 'center', fontSize: 13, color: 'var(--gray-text)', marginBottom: 14 }}>
         Don't have any account?{' '}
-        <button
-          className="auth-switch"
+        <button className="auth-switch"
           onClick={() => {
             setError(null)
             navigate('/signup')
@@ -97,9 +77,7 @@ const SignInForm: React.FC = () => {
       </p>
 
       <p className="auth-legal">
-        By clicking continue, you agree to our{' '}
-        <a href="#">Terms of Service</a>{' '}
-        and <a href="#">Privacy Policy</a>.
+        By clicking continue, you agree to our{' '} <a href="#">Terms of Service</a>{' '} and <a href="#">Privacy Policy</a>.
       </p>
     </div>
   )

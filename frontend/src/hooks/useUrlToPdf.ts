@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import api from '@/lib/axios'
 import { validateUrl, sanitizeFilename, isSafeSelector } from '@/lib/security'
 import { useBlockMode } from './useBlockMode'
-import type { PdfFormat, HeaderFooterConfig, PdfSettings } from '@/types/convert'
+import type { HeaderFooterConfig, PdfSettings } from '@/types/convert'
 
 const BASE = import.meta.env.MODE === 'development'
   ? 'http://localhost:5001/api'

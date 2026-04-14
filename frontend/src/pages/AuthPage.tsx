@@ -14,12 +14,12 @@ const AuthPage: React.FC = () => {
     <div className="auth-page">
       <NavBar />
       <main className="auth-main">
-        <div className={`auth-clip ${isSignUp ? 'signup' : 'signin'}`}>
-          <div className="auth-track" style={{ transform: isSignUp ? 'translateX(-50%)' : 'translateX(0%)',}}>
-            <div className="auth-slot auth-slot--left">
+        <div className={`auth-main-form ${isSignUp ? 'signup' : 'signin'}`}>
+          <div className="auth-content">
+            <div className="auth-content-item auth-slot-left">
               <SignInForm />
             </div>
-            <div className="auth-slot auth-slot--right">
+            <div className="auth-content-item auth-slot-right">
               <SignUpForm />
             </div>
           </div>

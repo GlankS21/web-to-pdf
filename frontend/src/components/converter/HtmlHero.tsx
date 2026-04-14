@@ -1,19 +1,17 @@
 import React from 'react'
-import { IcoDownload } from './icons'
+import { Download } from 'lucide-react'
 
 interface HtmlHeroProps {
   mode: 'paste' | 'upload'
   htmlContent: string
   loading: boolean
   onModeChange: (m: 'paste' | 'upload') => void
-  onContentChange: (v: string) => void
-  onFileUpload: (e: React.ChangeEvent<HTMLInputElement>) => void
   onConvert: () => void
 }
 
 const HtmlHero: React.FC<HtmlHeroProps> = ({
   mode, htmlContent, loading,
-  onModeChange, onContentChange, onFileUpload, onConvert,
+  onModeChange, onConvert,
 }) => (
   <div className="cvt-hero">
     <div className="cvt-hero-inner">
@@ -43,7 +41,7 @@ const HtmlHero: React.FC<HtmlHeroProps> = ({
             disabled={loading || !htmlContent.trim()}
             style={{ padding: '6px 16px', marginLeft: 'auto' }}
           >
-            {loading ? <span className="app-spinner" /> : <IcoDownload />}
+            {loading ? <span className="app-spinner" /> : <Download size={14} strokeWidth={1.5} />}
             {loading ? 'Generating…' : 'Export PDF'}
           </button>
         </div>

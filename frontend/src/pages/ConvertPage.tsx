@@ -1,6 +1,5 @@
 import React from 'react'
-import NavBar from '../components/NavBar'
-import Footer from '../components/Footer'
+import ConvertPageLayout from '../components/converter/ConvertPageLayout'
 import ConvertHero from '../components/converter/ConvertHero'
 import PdfSettingsPanel from '../components/converter/PdfSettingsPanel'
 import PreviewArea from '../components/converter/PreviewArea'
@@ -32,52 +31,55 @@ const ConvertPage: React.FC = () => {
     setIsBlockMode, handleUndo, handleReset, removeSelector, setPdfPreview,
   } = useUrlToPdf()
 
-  return (
+  const hero = (
+    <ConvertHero
+      title={<>Convert any webpage<br />to a PDF document</>}
+      subtitle="Paste a URL, customize the layout, hide unwanted elements, and export a clean PDF in seconds."
+      url={url} urlError={urlError} loading={loading}
+      previewLabel="Edit PDF" convertLabel="Convert"
+      previewLoadingKey="preview" convertLoadingKey="pdf"
+      onUrlChange={handleUrlChange}
+      onPreview={handleLoadPreview}
+      onConvert={handleGeneratePdf}
+    />
+  )
+
+  const content = (
     <>
-      <div className="cvt-page">
-        <NavBar active="url-pdf" />
-
-        <ConvertHero
-          title={<>Convert any webpage<br />to a PDF document</>}
-          subtitle="Paste a URL, customize the layout, hide unwanted elements, and export a clean PDF in seconds."
-          url={url} urlError={urlError} loading={loading}
-          previewLabel="Edit PDF" convertLabel="Convert"
-          previewLoadingKey="preview" convertLoadingKey="pdf"
-          onUrlChange={handleUrlChange}
-          onPreview={handleLoadPreview}
-          onConvert={handleGeneratePdf}
-        />
-
-        <div className="cvt-center">
-          <div className="cvt-card">
-            <div className="cvt-body">
-              <PdfSettingsPanel
-                options={options} headerFooter={headerFooter}
-                onChange={opt} onHeaderFooterChange={setHeaderFooter} onLogoUpload={handleLogoUpload}
-              />
-              <PreviewArea
-                loading={loading} previewHtml={previewHtml}
-                resultUrl={pdfPreview} resultType="pdf"
-                logs={logs} isBlockMode={isBlockMode}
-                blockedSelectors={blockedSelectors} iframeRef={iframeRef}
-                onToggleBlockMode={() => setIsBlockMode(v => !v)}
-                onUndo={handleUndo} onReset={handleReset}
-                onDownload={handleDownloadPdf}
-                onClearResult={() => setPdfPreview(null)}
-                onRemoveSelector={removeSelector}
-              />
-            </div>
-          </div>
-
-          <StepsSection title="Convert a webpage to PDF in 4 steps" steps={STEPS} />
-          <FaqSection items={FAQ} />
-        </div>
-
-        <Footer />
-      </div>
-
-      {toast && <div className={`app-toast ${toast.type}`}>{toast.msg}</div>}
+      <PdfSettingsPanel
+        options={options} headerFooter={headerFooter}
+        onChange={opt} onHeaderFooterChange={setHeaderFooter} onLogoUpload={handleLogoUpload}
+      />
+      <PreviewArea
+        loading={loading} previewHtml={previewHtml}
+        resultUrl={pdfPreview} resultType="pdf"
+        logs={logs} isBlockMode={isBlockMode}
+        blockedSelectors={blockedSelectors} iframeRef={iframeRef}
+        onToggleBlockMode={() => setIsBlockMode(v => !v)}
+        onUndo={handleUndo} onReset={handleReset}
+        onDownload={handleDownloadPdf}
+        onClearResult={() => setPdfPreview(null)}
+        onRemoveSelector={removeSelector}
+      />
     </>
+  )
+
+  const bottomSections = (
+    <>
+      <StepsSection title="Convert a webpage to PDF in 4 steps" steps={STEPS} />
+      <FaqSection items={FAQ} />
+    </>
+  )
+
+  return (
+    <ConvertPageLayout
+      navActive="url-pdf"
+      hero={hero}
+      bottomSections={bottomSections}
+      toast={toast}
+    >
+      {content}
+    </ConvertPageLayout>
   )
 }
 

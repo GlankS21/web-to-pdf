@@ -1,5 +1,5 @@
 import React from 'react'
-import { IcoBlock, IcoUndo, IcoDownload } from './icons'
+import { Ban, Undo, Download } from 'lucide-react'
 
 interface Props {
   loading: string | null
@@ -11,7 +11,7 @@ interface Props {
   logs: string[]
   isBlockMode: boolean
   blockedSelectors: string[]
-  iframeRef: React.RefObject<HTMLIFrameElement>
+  iframeRef: React.RefObject<HTMLIFrameElement | null>
   /** loading key name for the preview action */
   previewLoadingKey?: string
   downloadLabel?: string
@@ -80,9 +80,9 @@ const PreviewArea: React.FC<Props> = ({
           {previewHtml && (
             <>
               <button className={`btn-sm ${isBlockMode ? 'active' : ''}`} onClick={onToggleBlockMode}>
-                <IcoBlock /> {isBlockMode ? 'Blocking' : 'Hide elements'}
+                <Ban size={13} strokeWidth={1.5} /> {isBlockMode ? 'Blocking' : 'Hide elements'}
               </button>
-              <button className="btn-sm" onClick={onUndo} disabled={!blockedSelectors.length}><IcoUndo /> Undo</button>
+              <button className="btn-sm" onClick={onUndo} disabled={!blockedSelectors.length}><Undo size={13} strokeWidth={1.5} /> Undo</button>
               <button className="btn-sm" onClick={onReset} disabled={!blockedSelectors.length}>Reset</button>
               {blockedSelectors.length > 0 && (
                 <span style={{ fontSize: 12, color: 'var(--c-danger)', marginLeft: 2 }}>{blockedSelectors.length} hidden</span>
@@ -92,7 +92,7 @@ const PreviewArea: React.FC<Props> = ({
           {resultUrl && (
             <>
               <button className="btn-primary" style={{ padding: '6px 14px' }} onClick={onDownload}>
-                <IcoDownload /> {dl}
+                <Download size={14} strokeWidth={1.5} /> {dl}
               </button>
               <button className="btn-secondary" style={{ padding: '6px 14px' }} onClick={onClearResult}>
                 Clear

@@ -1,5 +1,5 @@
 import React from 'react'
-import { IcoUpload } from './icons'
+import { Upload } from 'lucide-react'
 
 type MediaItem = { type: 'img'; src: string } | { type: 'svg'; content: string }
 
@@ -8,14 +8,13 @@ interface Props {
   htmlContent: string
   fileName: string
   mediaItems: MediaItem[]
-  onModeChange: (m: 'paste' | 'upload') => void
   onContentChange: (v: string) => void
   onFileUpload: (e: React.ChangeEvent<HTMLInputElement>) => void
 }
 
 const HtmlInput: React.FC<Props> = ({
   mode, htmlContent, fileName, mediaItems,
-  onModeChange, onContentChange, onFileUpload,
+  onContentChange, onFileUpload,
 }) => (
   <>
     <div className="cvt-preview" style={{ marginTop: 0 }}>
@@ -44,7 +43,7 @@ const HtmlInput: React.FC<Props> = ({
       ) : (
         <label className="cvt-upload-zone">
           <input type="file" accept=".html,.htm" onChange={onFileUpload} />
-          <IcoUpload />
+          <Upload size={20} strokeWidth={1.5} />
           <div className="cvt-upload-text">
             {fileName ? (
               <span className="cvt-upload-name">✓ {fileName}</span>

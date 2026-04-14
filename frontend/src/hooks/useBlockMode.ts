@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { isSafeSelector } from '@/lib/security'
 
 function isDynamic(v: string) {
@@ -36,7 +36,7 @@ function generateSelector(el: HTMLElement, doc: Document): string {
 }
 
 export function useBlockMode(
-  iframeRef: React.RefObject<HTMLIFrameElement>,
+  iframeRef: React.RefObject<HTMLIFrameElement | null>,
   previewHtml: string | null,
 ) {
   const [isBlockMode, setIsBlockMode]       = useState(false)

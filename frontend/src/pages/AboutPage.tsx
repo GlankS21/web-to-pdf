@@ -21,7 +21,7 @@ const s: Record<string, React.CSSProperties> = {
 const AboutPage: React.FC = () => {
   return (
     <div style={s.page}>
-      <NavBar />
+      <NavBar active="about" />
       <main style={s.main}>
         <h1 style={s.title}>About Us</h1>
 

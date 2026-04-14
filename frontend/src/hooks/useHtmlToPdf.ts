@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react'
 import api from '@/lib/axios'
 import { sanitizeFilename, validateHtmlContent } from '@/lib/security'
-import type { PdfFormat, HeaderFooterConfig, PdfSettings } from '@/types/convert'
+import type { HeaderFooterConfig, PdfSettings } from '@/types/convert'
 
 const API = `${import.meta.env.MODE === 'development' ? 'http://localhost:5001/api' : 'https://convert-webpage.fly.dev/api'}/convert`
 
