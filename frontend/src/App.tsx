@@ -15,17 +15,15 @@ import ProtectedRoute from './components/auth/ProtectedRoute';
 import { useAuthStore } from './stores/useAuthStore';
 
 function App() {
-  const { accessToken, refresh } = useAuthStore()
+  const { refresh } = useAuthStore()
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
-    // Chỉ refresh token nếu đã login (có accessToken)
-    if (accessToken) {
-      refresh().finally(() => setReady(true))
-    } else {
-      setReady(true)
-    }
-  }, [accessToken, refresh])
+    // Luôn thử refresh token trên startup
+    // Nếu có refreshToken ở cookie → lấy accessToken mới
+    // Nếu không có → API trả 401, là bình thường
+    refresh().finally(() => setReady(true))
+  }, [])
 
   if (!ready) return null
 

@@ -3,24 +3,16 @@ import { toast } from "sonner";
 import { authService } from "@/services/authService";
 import type { AuthState } from "@/types/store";
 
-const STORAGE_KEY = 'auth_token'
-
 export const useAuthStore = create<AuthState>((set, get) => ({
-  accessToken: localStorage.getItem(STORAGE_KEY),
+  accessToken: null,
   user: null,
   loading: false,
 
   setAccessToken: (accessToken) => {
-    if (accessToken) {
-      localStorage.setItem(STORAGE_KEY, accessToken)
-    } else {
-      localStorage.removeItem(STORAGE_KEY)
-    }
     set({ accessToken });
   },
 
   clearState: () => {
-    localStorage.removeItem(STORAGE_KEY)
     set({ accessToken: null, user: null, loading: false });
   },
 
