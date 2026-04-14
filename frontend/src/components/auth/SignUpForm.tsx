@@ -1,7 +1,6 @@
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useAuthStore } from '../../stores/useAuthStore'
-import { theme } from '../../styles/theme'
 import FormLabel from './FormLabel'
 import FormInput from './FormInput'
 import ErrorAlert from './ErrorAlert'
@@ -40,43 +39,15 @@ const SignUpForm: React.FC = () => {
   }
 
   return (
-    <div
-      style={{
-        width: '50%',
-        minWidth: 320,
-        maxWidth: 480,
-        padding: `${theme.spacing.xxl * 2 + 4}px ${theme.spacing.xxl}px`,
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'center',
-        overflowY: 'auto',
-      }}
-    >
-      <h1
-        style={{
-          fontSize: theme.font.size.h1,
-          fontWeight: theme.font.weight.bold,
-          color: theme.colors.text,
-          marginBottom: theme.spacing.xs,
-          letterSpacing: '-0.02em',
-        }}
-      >
-        Create an account
-      </h1>
-      <p
-        style={{
-          fontSize: theme.font.size.sm,
-          color: theme.colors.textMuted,
-          marginBottom: theme.spacing.xl,
-          lineHeight: 1.5,
-        }}
-      >
+    <div className="auth-form">
+      <h1 className="auth-heading">Create an account</h1>
+      <p className="auth-sub">
         Enter your information below to create your account
       </p>
 
       <ErrorAlert message={error} />
 
-      <div style={{ marginBottom: theme.spacing.md }}>
+      <div style={{ marginBottom: 14 }}>
         <FormLabel>User name</FormLabel>
         <FormInput
           placeholder="Enter your user name"
@@ -87,7 +58,7 @@ const SignUpForm: React.FC = () => {
         />
       </div>
 
-      <div style={{ marginBottom: theme.spacing.md }}>
+      <div style={{ marginBottom: 14 }}>
         <FormLabel>Email</FormLabel>
         <FormInput
           type="email"
@@ -98,7 +69,7 @@ const SignUpForm: React.FC = () => {
         />
       </div>
 
-      <div style={{ marginBottom: theme.spacing.md }}>
+      <div style={{ marginBottom: 14 }}>
         <FormLabel>Password</FormLabel>
         <FormInput
           type="password"
@@ -109,7 +80,7 @@ const SignUpForm: React.FC = () => {
         />
       </div>
 
-      <div style={{ marginBottom: theme.spacing.lg }}>
+      <div style={{ marginBottom: 18 }}>
         <FormLabel>Confirm password</FormLabel>
         <FormInput
           type="password"
@@ -130,33 +101,14 @@ const SignUpForm: React.FC = () => {
 
       <GoogleAuthButton onSuccess={handleGoogle} />
 
-      <p
-        style={{
-          textAlign: 'center',
-          fontSize: theme.font.size.sm,
-          color: theme.colors.textMuted,
-        }}
-      >
+      <p style={{ textAlign: 'center', fontSize: 13, color: 'var(--c-text-muted)' }}>
         Already have an account?{' '}
         <button
+          className="auth-switch"
           onClick={() => {
             setError(null)
             navigate('/signin')
           }}
-          style={{
-            background: 'none',
-            border: 'none',
-            color: theme.colors.brand,
-            fontWeight: theme.font.weight.semibold,
-            fontSize: 'inherit',
-            cursor: 'pointer',
-            padding: 0,
-            fontFamily: 'inherit',
-            textDecoration: 'underline',
-            textUnderlineOffset: 3,
-          }}
-          onMouseEnter={(e) => (e.currentTarget.style.opacity = '0.7')}
-          onMouseLeave={(e) => (e.currentTarget.style.opacity = '1')}
         >
           Sign in
         </button>

@@ -1,7 +1,6 @@
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useAuthStore } from '../../stores/useAuthStore'
-import { theme } from '../../styles/theme'
 import FormLabel from './FormLabel'
 import FormInput from './FormInput'
 import ErrorAlert from './ErrorAlert'
@@ -31,43 +30,15 @@ const SignInForm: React.FC = () => {
   }
 
   return (
-    <div
-      style={{
-        width: '50%',
-        minWidth: 320,
-        maxWidth: 480,
-        padding: `${theme.spacing.xxl * 2 + 4}px ${theme.spacing.xxl}px`,
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'center',
-        overflowY: 'auto',
-      }}
-    >
-      <h1
-        style={{
-          fontSize: theme.font.size.h1,
-          fontWeight: theme.font.weight.bold,
-          color: theme.colors.text,
-          marginBottom: theme.spacing.xs,
-          letterSpacing: '-0.02em',
-        }}
-      >
-        Login to your account
-      </h1>
-      <p
-        style={{
-          fontSize: theme.font.size.sm,
-          color: theme.colors.textMuted,
-          marginBottom: theme.spacing.xl,
-          lineHeight: 1.5,
-        }}
-      >
+    <div className="auth-form">
+      <h1 className="auth-heading">Login to your account</h1>
+      <p className="auth-sub">
         Enter your user name and password below to login to your account
       </p>
 
       <ErrorAlert message={error} />
 
-      <div style={{ marginBottom: theme.spacing.md }}>
+      <div style={{ marginBottom: 14 }}>
         <FormLabel>User name</FormLabel>
         <FormInput
           placeholder="Enter your user name"
@@ -78,7 +49,7 @@ const SignInForm: React.FC = () => {
         />
       </div>
 
-      <div style={{ marginBottom: theme.spacing.sm }}>
+      <div style={{ marginBottom: 10 }}>
         <FormLabel>Password</FormLabel>
         <FormInput
           type="password"
@@ -90,24 +61,8 @@ const SignInForm: React.FC = () => {
         />
       </div>
 
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginBottom: theme.spacing.lg,
-        }}
-      >
-        <label
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: theme.spacing.sm,
-            fontSize: theme.font.size.sm,
-            color: theme.colors.labelText,
-            cursor: 'pointer',
-          }}
-        >
+      <div className="auth-row">
+        <label className="auth-remember">
           <input
             type="checkbox"
             checked={remember}
@@ -115,17 +70,7 @@ const SignInForm: React.FC = () => {
           />
           Remember Me
         </label>
-        <a
-          href="/forgot-password"
-          style={{
-            fontSize: theme.font.size.sm,
-            color: theme.colors.textMuted,
-            textDecoration: 'none',
-            transition: `color ${theme.transition.fast}`,
-          }}
-          onMouseEnter={(e) => (e.currentTarget.style.color = theme.colors.text)}
-          onMouseLeave={(e) => (e.currentTarget.style.color = theme.colors.textMuted)}
-        >
+        <a href="/forgot-password" className="auth-forgot">
           Forgot Password?
         </a>
       </div>
@@ -138,68 +83,23 @@ const SignInForm: React.FC = () => {
 
       <GoogleAuthButton onSuccess={handleGoogle} />
 
-      <p
-        style={{
-          textAlign: 'center',
-          fontSize: theme.font.size.sm,
-          color: theme.colors.textMuted,
-          marginBottom: theme.spacing.md,
-        }}
-      >
+      <p style={{ textAlign: 'center', fontSize: 13, color: 'var(--c-text-muted)', marginBottom: 14 }}>
         Don't have any account?{' '}
         <button
+          className="auth-switch"
           onClick={() => {
             setError(null)
             navigate('/signup')
           }}
-          style={{
-            background: 'none',
-            border: 'none',
-            color: theme.colors.brand,
-            fontWeight: theme.font.weight.semibold,
-            fontSize: 'inherit',
-            cursor: 'pointer',
-            padding: 0,
-            fontFamily: 'inherit',
-            textDecoration: 'underline',
-            textUnderlineOffset: 3,
-          }}
-          onMouseEnter={(e) => (e.currentTarget.style.opacity = '0.7')}
-          onMouseLeave={(e) => (e.currentTarget.style.opacity = '1')}
         >
           Sign up
         </button>
       </p>
 
-      <p
-        style={{
-          textAlign: 'center',
-          fontSize: theme.font.size.xs,
-          color: theme.colors.textSubtle,
-          lineHeight: 1.6,
-        }}
-      >
+      <p className="auth-legal">
         By clicking continue, you agree to our{' '}
-        <a
-          href="#"
-          style={{
-            color: theme.colors.textMuted,
-            textDecoration: 'underline',
-          }}
-        >
-          Terms of Service
-        </a>{' '}
-        and{' '}
-        <a
-          href="#"
-          style={{
-            color: theme.colors.textMuted,
-            textDecoration: 'underline',
-          }}
-        >
-          Privacy Policy
-        </a>
-        .
+        <a href="#">Terms of Service</a>{' '}
+        and <a href="#">Privacy Policy</a>.
       </p>
     </div>
   )
