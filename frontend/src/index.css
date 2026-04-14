@@ -549,6 +549,13 @@ input, select, textarea { font-family: inherit; }
   will-change: transform;
 }
 
+/* Prefers reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .auth-track {
+    transition: none;
+  }
+}
+
 .auth-slot {
   width: 50%;
   height: 100%;
@@ -807,31 +814,57 @@ input, select, textarea { font-family: inherit; }
 .auth-img-text.signin {
   opacity: 1;
   transform: translateY(0);
-  transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1) 0.32s, transform 0.3s cubic-bezier(0.4, 0, 0.2, 1) 0.32s;
 }
 
 .auth-img-text.signup {
   opacity: 0;
   transform: translateY(14px);
-  transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1) 0s, transform 0.3s cubic-bezier(0.4, 0, 0.2, 1) 0s;
 }
 
 .auth-track.signup ~ .auth-img-panel .auth-img-text.signin {
   opacity: 0;
   transform: translateY(14px);
-  transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1) 0s, transform 0.3s cubic-bezier(0.4, 0, 0.2, 1) 0s;
+  transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1), transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .auth-track.signup ~ .auth-img-panel .auth-img-text.signup {
   opacity: 1;
   transform: translateY(0);
-  transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1) 0.32s, transform 0.3s cubic-bezier(0.4, 0, 0.2, 1) 0.32s;
+  transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1) 0.1s, transform 0.3s cubic-bezier(0.4, 0, 0.2, 1) 0.1s;
 }
 
 /* ═══════════════════════════════════════════
    Responsive
    ═══════════════════════════════════════════ */
 @media (max-width: 860px) {
+  /* Navigation - show vertical menu */
+  .app-nav {
+    display: flex !important;
+    flex-direction: column;
+    gap: 0;
+    position: absolute;
+    top: 52px;
+    left: 0;
+    right: 0;
+    background: var(--c-surface);
+    border-bottom: 1px solid var(--c-border);
+    padding: 8px 0;
+    z-index: 99;
+  }
+
+  .app-nav-link {
+    padding: 12px 16px !important;
+    border-bottom: 1px solid var(--c-border);
+  }
+
+  .app-nav-link.active::after {
+    display: none;
+  }
+
+  .app-nav-link.active {
+    background: var(--c-bg-sub);
+  }
+
   /* Auth page */
   .auth-main        { padding: 16px !important; }
   .auth-img-panel   { display: none !important; }
@@ -844,7 +877,6 @@ input, select, textarea { font-family: inherit; }
   .cvt-side        { width: 100%; border-right: none; border-bottom: 1px solid var(--c-border); max-height: 280px; }
   .cvt-steps-grid  { grid-template-columns: 1fr 1fr; }
   .cvt-faq         { grid-template-columns: 1fr; }
-  .app-nav         { display: none; }
 }
 @media (max-width: 520px) {
   /* Auth page */
