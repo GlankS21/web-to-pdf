@@ -20,10 +20,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       set({ loading: true });
       await authService.signUp(username, password, email, firstName, lastName);
-      toast.success("Đăng ký thành công! Bạn sẽ được chuyển đến trang đăng nhập");
+      toast.success("Registered successfully! You will be redirected to the login page");
     } catch (error) {
       console.error(error);
-      toast.error("Đăng ký thất bại");
+      toast.error("Registration failed");
     } finally {
       set({ loading: false });
     }
@@ -35,10 +35,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const { accessToken } = await authService.signIn(username, password);
       get().setAccessToken(accessToken);
       await get().fetchMe();
-      toast.success("Chào mừng quay lại!");
+      toast.success("Welcome back!");
     } catch (error) {
       console.error(error);
-      toast.error("Đăng nhập thất bại!");
+      toast.error("Login failed!");
     } finally {
       set({ loading: false });
     }
@@ -50,10 +50,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const { accessToken } = await authService.googleSignIn(credential);
       get().setAccessToken(accessToken);
       await get().fetchMe();
-      toast.success("Chào mừng!");
+      toast.success("Welcome!");
     } catch (error) {
       console.error(error);
-      toast.error("Đăng nhập Google thất bại!");
+      toast.error("Google login failed!");
     } finally {
       set({ loading: false });
     }
@@ -63,10 +63,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       get().clearState();
       await authService.signOut();
-      toast.success("Đăng xuất thành công!");
+      toast.success("Sign out successfully!");
     } catch (error) {
       console.error(error);
-      toast.error("Có lỗi khi đăng xuất. Vui lòng thử lại!");
+      toast.error("There was an error logging out. Please try again!");
     }
   },
 
@@ -78,7 +78,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     } catch (error) {
       console.error(error);
       set({ user: null, accessToken: null });
-      toast.error("Có lỗi khi lấy thông tin người dùng. Vui lòng thử lại!");
+      toast.error("There was an error retrieving user information. Please try again!");
     } finally {
       set({ loading: false });
     }
@@ -105,10 +105,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       set({ loading: true });
       await authService.forgotPassword(email);
-      toast.success("Nếu email tồn tại, link đặt lại mật khẩu đã được gửi!");
+      toast.success("The password reset link has been sent!");
     } catch (error) {
       console.error(error);
-      toast.error("Có lỗi xảy ra. Vui lòng thử lại!");
+      toast.error("An error occurred. Please try again!");
     } finally {
       set({ loading: false });
     }
@@ -118,11 +118,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       set({ loading: true });
       await authService.resetPassword(token, password);
-      toast.success("Đặt lại mật khẩu thành công! Vui lòng đăng nhập lại.");
+      toast.success("Password reset successful! Please log in again.");
       return true;
     } catch (error) {
       console.error(error);
-      toast.error("Link đặt lại mật khẩu không hợp lệ hoặc đã hết hạn!");
+      toast.error("The password reset link is invalid or has expired!");
       return false;
     } finally {
       set({ loading: false });
