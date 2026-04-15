@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router'
+import { Clock, Download, AlertCircle } from 'lucide-react'
 import { useAuthStore } from '../stores/useAuthStore'
 import api from '../lib/axios'
 import NavBar from '../components/NavBar'
@@ -20,18 +21,8 @@ const TYPE_CLASS: Record<HistoryItem['type'], string> = {
   'url-to-image': 'img',
 }
 
-const IcoHistory = () => (
-  <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-    <circle cx="9" cy="9" r="7" stroke="currentColor" strokeWidth="1.5"/>
-    <path d="M9 5v4l2.5 2.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-    <path d="M3.5 3.5 2 2M14.5 3.5 16 2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" opacity=".4"/>
-  </svg>
-)
-const IcoDownload = () => (
-  <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
-    <path d="M6.5 2v6M4 5.5l2.5 2.5L9 5.5M1.5 11h10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-  </svg>
-)
+const IcoHistory = () => <Clock size={18} strokeWidth={1.5} />
+const IcoDownload = () => <Download size={13} strokeWidth={1.5} />
 
 /* ════════════════════════════════════════════════════════════ */
 
@@ -137,10 +128,7 @@ const HistoryPage: React.FC = () => {
                 <tbody>
                   <tr>
                     <td className="hs-empty-td" colSpan={5}>
-                      <svg width="40" height="40" viewBox="0 0 40 40" fill="none" style={{ opacity:0.15, marginBottom:12 }}>
-                        <circle cx="20" cy="20" r="18" stroke="currentColor" strokeWidth="2"/>
-                        <path d="M20 12v8M20 23v2" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
-                      </svg>
+                      <AlertCircle size={40} strokeWidth={1.5} style={{ opacity:0.15, marginBottom:12 }} />
                       <div className="hs-empty-title">
                         {filter === 'all' ? 'No conversions yet' : `No ${TYPE_LABEL[filter as HistoryItem['type']]} conversions`}
                       </div>

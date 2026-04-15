@@ -7,7 +7,7 @@ interface Props {
   onChange: <K extends keyof ImageSettings>(key: K, val: ImageSettings[K]) => void
 }
 
-const ImageSettingsPanel: React.FC<Props> = ({ options, onChange }) => (
+const ImageSettings: React.FC<Props> = ({ options, onChange }) => (
   <div className="setting-side">
     <div className="setting-group">
       <div className="setting-group-title">Output</div>
@@ -63,4 +63,4 @@ const ImageSettingsPanel: React.FC<Props> = ({ options, onChange }) => (
   </div>
 )
 
-export default ImageSettingsPanel
+export default ImageSettings

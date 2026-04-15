@@ -10,7 +10,7 @@ interface Props {
   onLogoUpload: (e: React.ChangeEvent<HTMLInputElement>) => void
 }
 
-const PdfSettingsPanel: React.FC<Props> = ({ options, headerFooter, onChange, onHeaderFooterChange, onLogoUpload }) => (
+const PdfSettings: React.FC<Props> = ({ options, headerFooter, onChange, onHeaderFooterChange, onLogoUpload }) => (
   <div className="setting-side">
     <div className="setting-group">
       <p className="setting-group-title">Output</p>
@@ -96,4 +96,4 @@ const PdfSettingsPanel: React.FC<Props> = ({ options, headerFooter, onChange, on
   </div>
 )
 
-export default PdfSettingsPanel
+export default PdfSettings

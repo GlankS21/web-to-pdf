@@ -1,7 +1,7 @@
 import React from 'react'
-import ConvertPageLayout from '../components/converter/ConvertPageLayout'
-import ConvertHero from '../components/converter/ConvertHero'
-import ImageSettingsPanel from '../components/converter/ImageSettingsPanel'
+import ConvertPageLayout from '../components/converter/ConvertPage'
+import InputForm from '../components/converter/InputForm'
+import ImageSettings from '../components/converter/ImageSettings'
 import PreviewArea from '../components/converter/PreviewArea'
 import StepsSection from '../components/converter/StepsSection'
 import FaqSection from '../components/converter/FaqSection'
@@ -32,7 +32,7 @@ const WebToImagePage: React.FC = () => {
   } = useUrlToImage()
 
   const hero = (
-    <ConvertHero
+    <InputForm
       title={<>Screenshot any webpage<br />as an image</>}
       subtitle="Enter a URL and capture a full-page screenshot in PNG, JPEG, or WebP format."
       url={url} urlError={urlError} loading={loading}
@@ -47,7 +47,7 @@ const WebToImagePage: React.FC = () => {
 
   const content = (
     <>
-      <ImageSettingsPanel options={options} onChange={opt} />
+      <ImageSettings options={options} onChange={opt} />
       <PreviewArea
         loading={loading} previewHtml={previewHtml}
         resultUrl={imageUrl} resultType="image"

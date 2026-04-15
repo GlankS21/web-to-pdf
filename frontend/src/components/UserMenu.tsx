@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { useNavigate } from 'react-router'
+import { ChevronDown } from 'lucide-react'
 import { useAuthStore } from '../stores/useAuthStore'
 
 const UserMenu: React.FC = () => {
@@ -29,9 +30,7 @@ const UserMenu: React.FC = () => {
       <button onClick={() => setOpen(o => !o)} className={`user-menu-trigger${open ? ' open' : ''}`}>
         <div className="user-menu-trigger-avatar">{user.username[0].toUpperCase()}</div>
         <p>{userExt.firstName || user.username}</p>
-        <svg width="10" height="10" viewBox="0 0 10 10" fill="none" className="user-menu-trigger-icon">
-          <path d="M2 3.5l3 3 3-3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <ChevronDown size={10} strokeWidth={1.5} className="user-menu-trigger-icon" />
       </button>
 
       {open && (

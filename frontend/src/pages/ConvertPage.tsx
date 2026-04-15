@@ -1,7 +1,7 @@
 import React from 'react'
-import ConvertPageLayout from '../components/converter/ConvertPageLayout'
-import ConvertHero from '../components/converter/ConvertHero'
-import PdfSettingsPanel from '../components/converter/PdfSettingsPanel'
+import ConvertPageLayout from '../components/converter/ConvertPage'
+import InputForm from '../components/converter/InputForm'
+import PdfSettings from '../components/converter/PdfSettings'
 import PreviewArea from '../components/converter/PreviewArea'
 import StepsSection from '../components/converter/StepsSection'
 import FaqSection from '../components/converter/FaqSection'
@@ -32,7 +32,7 @@ const ConvertPage: React.FC = () => {
   } = useUrlToPdf()
 
   const hero = (
-    <ConvertHero
+    <InputForm
       title={<>Convert any webpage<br />to a PDF document</>}
       subtitle="Paste a URL, customize the layout, hide unwanted elements, and export a clean PDF in seconds."
       url={url} urlError={urlError} loading={loading}
@@ -46,7 +46,7 @@ const ConvertPage: React.FC = () => {
 
   const content = (
     <>
-      <PdfSettingsPanel
+      <PdfSettings
         options={options} headerFooter={headerFooter}
         onChange={opt} onHeaderFooterChange={setHeaderFooter} onLogoUpload={handleLogoUpload}
       />
@@ -72,12 +72,7 @@ const ConvertPage: React.FC = () => {
   )
 
   return (
-    <ConvertPageLayout
-      navActive="url-pdf"
-      hero={hero}
-      bottomSections={bottomSections}
-      toast={toast}
-    >
+    <ConvertPageLayout navActive="url-pdf" hero={hero} bottomSections={bottomSections} toast={toast}>
       {content}
     </ConvertPageLayout>
   )

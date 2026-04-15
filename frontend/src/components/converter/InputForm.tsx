@@ -1,7 +1,7 @@
 import React from 'react'
 import { Link, Eye, Download, Camera } from 'lucide-react'
 
-interface ConvertHeroProps {
+interface InputFormProps {
   title: React.ReactNode
   subtitle: string
   url: string
@@ -17,7 +17,7 @@ interface ConvertHeroProps {
   onConvert: () => void
 }
 
-const ConvertHero: React.FC<ConvertHeroProps> = ({
+const InputForm: React.FC<InputFormProps> = ({
   title, subtitle, url, urlError, loading,
   previewLabel = 'Edit PDF', convertLabel = 'Convert',
   previewLoadingKey = 'preview', convertLoadingKey = 'pdf',
@@ -29,18 +29,13 @@ const ConvertHero: React.FC<ConvertHeroProps> = ({
     <p>{subtitle}</p>
     <div className="content-input">
       <div className={`content-url${urlError ? ' err' : ''}`}>
-        <span className="cvt-url-pfx"><Link size={18} strokeWidth={1.5} /></span>
-        <input
-          className="cvt-url-input"
-          value={url}
-          onChange={e => onUrlChange(e.target.value)}
-          onKeyDown={e => e.key === 'Enter' && onPreview()}
-          placeholder="https://example.com"
-          spellCheck={false}
+        <span className="content-input-icon"><Link size={12}/></span>
+        <input className="content-url-input" value={url}
+          onChange={e => onUrlChange(e.target.value)} onKeyDown={e => e.key === 'Enter' && onPreview()} placeholder="https://example.com" spellCheck={false}
           maxLength={2048}
         />
         {url && (
-          <button className="cvt-url-clear" onClick={() => onUrlChange('')}>×</button>
+          <button className="content-url-clear" onClick={() => onUrlChange('')}>×</button>
         )}
       </div>
 
@@ -62,4 +57,4 @@ const ConvertHero: React.FC<ConvertHeroProps> = ({
   </div>
 )
 
-export default ConvertHero
+export default InputForm
