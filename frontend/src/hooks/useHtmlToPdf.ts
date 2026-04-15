@@ -24,6 +24,10 @@ export function useHtmlToPdf() {
   const [toast, setToast]         = useState<{ msg: string; type: 'ok' | 'err' } | null>(null)
   const [options, setOptions]     = useState<PdfSettings>(HTML_PDF_DEFAULT_SETTINGS)
   const [headerFooter, setHeaderFooter] = useState<HeaderFooterConfig>(HTML_HF_DEFAULT)
+  const [settingsOpen, setSettingsOpen] = useState(() => {
+    // Close settings by default on mobile (width < 1200px)
+    return typeof window !== 'undefined' ? window.innerWidth >= 1200 : true
+  })
 
   const showToast = (msg: string, type: 'ok' | 'err' = 'ok') => {
     setToast({ msg, type })
@@ -101,8 +105,8 @@ export function useHtmlToPdf() {
     htmlContent, setHtmlContent,
     fileName, loading, pdfPreview, setPdfPreview,
     options, headerFooter, setHeaderFooter,
-    mediaItems, toast,
+    settingsOpen, mediaItems, toast,
     opt, handleFileUpload, handleLogoUpload,
-    handleGenerate, handleDownloadPdf,
+    handleGenerate, handleDownloadPdf, setSettingsOpen,
   }
 }

@@ -24,11 +24,11 @@ const FAQ = [
 const ConvertPage: React.FC = () => {
   const {
     url, urlError, loading, pdfPreview, previewHtml, logs,
-    options, headerFooter, toast, iframeRef,
+    options, headerFooter, toast, iframeRef, settingsOpen,
     isBlockMode, blockedSelectors,
     handleUrlChange, handleLoadPreview, handleGeneratePdf,
     handleDownloadPdf, opt, setHeaderFooter, handleLogoUpload,
-    setIsBlockMode, handleUndo, handleReset, removeSelector, setPdfPreview,
+    setIsBlockMode, handleUndo, handleReset, removeSelector, setPdfPreview, setSettingsOpen,
   } = useUrlToPdf()
 
   const hero = (
@@ -46,9 +46,7 @@ const ConvertPage: React.FC = () => {
 
   const content = (
     <>
-      <PdfSettings
-        options={options} headerFooter={headerFooter}
-        onChange={opt} onHeaderFooterChange={setHeaderFooter} onLogoUpload={handleLogoUpload}
+      <PdfSettings options={options} headerFooter={headerFooter} onChange={opt} onHeaderFooterChange={setHeaderFooter} onLogoUpload={handleLogoUpload} isOpen={settingsOpen} onToggle={() => setSettingsOpen(v => !v)}
       />
       <PreviewArea
         loading={loading} previewHtml={previewHtml}

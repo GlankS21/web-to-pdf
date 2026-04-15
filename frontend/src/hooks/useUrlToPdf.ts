@@ -28,6 +28,10 @@ export function useUrlToPdf() {
   const [logs, setLogs]                             = useState<string[]>([])
   const [options, setOptions]                       = useState<PdfSettings>(PDF_DEFAULT_SETTINGS)
   const [headerFooter, setHeaderFooter]             = useState<HeaderFooterConfig>(HF_DEFAULT)
+  const [settingsOpen, setSettingsOpen]             = useState(() => {
+    // Close settings by default on mobile (width < 1200px)
+    return typeof window !== 'undefined' ? window.innerWidth >= 1200 : true
+  })
 
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const blockMode = useBlockMode(iframeRef, previewHtml)
@@ -161,12 +165,12 @@ export function useUrlToPdf() {
   return {
     // state
     url, urlError, loading, pdfPreview, previewHtml, logs,
-    options, headerFooter, toast, iframeRef,
+    options, headerFooter, toast, iframeRef, settingsOpen,
     // block mode (spread from hook)
     ...blockMode,
     // handlers
     handleUrlChange, handleLoadPreview, handleGeneratePdf,
     handleDownloadPdf, opt, setHeaderFooter, handleLogoUpload,
-    setPdfPreview,
+    setPdfPreview, setSettingsOpen,
   }
 }

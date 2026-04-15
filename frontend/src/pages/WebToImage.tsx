@@ -24,11 +24,11 @@ const FAQ = [
 const WebToImagePage: React.FC = () => {
   const {
     url, urlError, loading, imageUrl, previewHtml, logs,
-    options, toast, iframeRef,
+    options, settingsOpen, toast, iframeRef,
     isBlockMode, blockedSelectors,
     handleUrlChange, handleLoadPreview, handleCapture,
     handleDownload, opt, setIsBlockMode, handleUndo, handleReset,
-    removeSelector, setImageUrl, setImageBlob,
+    removeSelector, setImageUrl, setImageBlob, setSettingsOpen,
   } = useUrlToImage()
 
   const hero = (
@@ -47,7 +47,7 @@ const WebToImagePage: React.FC = () => {
 
   const content = (
     <>
-      <ImageSettings options={options} onChange={opt} />
+      <ImageSettings options={options} onChange={opt} isOpen={settingsOpen} onToggle={() => setSettingsOpen(v => !v)} />
       <PreviewArea
         loading={loading} previewHtml={previewHtml}
         resultUrl={imageUrl} resultType="image"

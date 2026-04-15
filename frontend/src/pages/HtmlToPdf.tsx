@@ -26,9 +26,9 @@ const HtmlToPdfPage: React.FC = () => {
   const {
     mode, setMode, htmlContent, setHtmlContent, fileName,
     loading, pdfPreview, setPdfPreview, options, headerFooter,
-    setHeaderFooter, mediaItems, toast,
+    setHeaderFooter, settingsOpen, mediaItems, toast,
     opt, handleFileUpload, handleLogoUpload,
-    handleGenerate, handleDownloadPdf,
+    handleGenerate, handleDownloadPdf, setSettingsOpen,
   } = useHtmlToPdf()
 
   const hero = (
@@ -41,6 +41,7 @@ const HtmlToPdfPage: React.FC = () => {
     <>
       <PdfSettings options={options} headerFooter={headerFooter}
         onChange={opt} onHeaderFooterChange={setHeaderFooter} onLogoUpload={handleLogoUpload}
+        isOpen={settingsOpen} onToggle={() => setSettingsOpen(v => !v)}
       />
 
       <div className="preview-main">

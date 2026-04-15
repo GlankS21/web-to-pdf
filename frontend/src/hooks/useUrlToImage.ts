@@ -23,6 +23,10 @@ export function useUrlToImage() {
   const [toast, setToast]             = useState<{ msg: string; type: 'ok' | 'err' } | null>(null)
   const [logs, setLogs]               = useState<string[]>([])
   const [options, setOptions]         = useState<ImageSettings>(IMAGE_DEFAULT_SETTINGS)
+  const [settingsOpen, setSettingsOpen] = useState(() => {
+    // Close settings by default on mobile (width < 1200px)
+    return typeof window !== 'undefined' ? window.innerWidth >= 1200 : true
+  })
 
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const blockMode = useBlockMode(iframeRef, previewHtml)
@@ -111,9 +115,9 @@ export function useUrlToImage() {
 
   return {
     url, urlError, loading, imageUrl, imageBlob, previewHtml, logs,
-    options, toast, iframeRef,
+    options, settingsOpen, toast, iframeRef,
     ...blockMode,
     handleUrlChange, handleLoadPreview, handleCapture,
-    handleDownload, opt, setImageUrl, setImageBlob,
+    handleDownload, opt, setImageUrl, setImageBlob, setSettingsOpen,
   }
 }

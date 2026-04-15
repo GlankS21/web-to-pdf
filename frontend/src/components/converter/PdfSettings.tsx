@@ -1,4 +1,5 @@
 import React from 'react'
+import { Settings } from 'lucide-react'
 import { sanitizeFilename } from '@/lib/security'
 import type { PdfFormat, HeaderFooterConfig, PdfSettings } from '@/types/convert'
 
@@ -8,10 +9,22 @@ interface Props {
   onChange: <K extends keyof PdfSettings>(key: K, val: PdfSettings[K]) => void
   onHeaderFooterChange: React.Dispatch<React.SetStateAction<HeaderFooterConfig>>
   onLogoUpload: (e: React.ChangeEvent<HTMLInputElement>) => void
+  isOpen?: boolean
+  onToggle?: () => void
 }
 
-const PdfSettings: React.FC<Props> = ({ options, headerFooter, onChange, onHeaderFooterChange, onLogoUpload }) => (
-  <div className="setting-side">
+const PdfSettings: React.FC<Props> = ({ options, headerFooter, onChange, onHeaderFooterChange, onLogoUpload, isOpen = true, onToggle }) => (
+  <div className={`setting-side ${isOpen ? 'open' : 'closed'}`}>
+    <div className="setting-header">
+      <h3 style={{ margin: 0 }}>Settings</h3>
+      {onToggle && (
+        <button className="setting-toggle" onClick={onToggle} title={isOpen ? 'Close' : 'Open'}>
+          <Settings size={18} strokeWidth={2} />
+        </button>
+      )}
+    </div>
+    {isOpen && (
+      <div className="setting-content">
     <div className="setting-group">
       <p className="setting-group-title">Output</p>
       <div className="setting-item">
@@ -91,6 +104,8 @@ const PdfSettings: React.FC<Props> = ({ options, headerFooter, onChange, onHeade
             )}
           </div>
         </div>
+      </div>
+    )}
       </div>
     )}
   </div>
