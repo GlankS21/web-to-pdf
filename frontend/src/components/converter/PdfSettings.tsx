@@ -13,7 +13,7 @@ interface Props {
   onToggle?: () => void
 }
 
-const PdfSettings: React.FC<Props> = ({ options, headerFooter, onChange, onHeaderFooterChange, onLogoUpload, isOpen = true, onToggle }) => (
+const PdfSettingsComponent: React.FC<Props> = ({ options, headerFooter, onChange, onHeaderFooterChange, onLogoUpload, isOpen = true, onToggle }) => (
   <div className={`setting-side ${isOpen ? 'open' : 'closed'}`}>
     <div className="setting-header">
       <h3 style={{ margin: 0 }}>Settings</h3>
@@ -111,4 +111,4 @@ const PdfSettings: React.FC<Props> = ({ options, headerFooter, onChange, onHeade
   </div>
 )
 
-export default PdfSettings
+export default PdfSettingsComponent

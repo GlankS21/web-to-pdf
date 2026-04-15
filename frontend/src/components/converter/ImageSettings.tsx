@@ -10,7 +10,7 @@ interface Props {
   onToggle?: () => void
 }
 
-const ImageSettings: React.FC<Props> = ({ options, onChange, isOpen = true, onToggle }) => (
+const ImageSettingsComponent: React.FC<Props> = ({ options, onChange, isOpen = true, onToggle }) => (
   <div className={`setting-side ${isOpen ? 'open' : 'closed'}`}>
     <div className="setting-header">
       <h3 style={{ margin: 0 }}>Settings</h3>
@@ -71,4 +71,4 @@ const ImageSettings: React.FC<Props> = ({ options, onChange, isOpen = true, onTo
   </div>
 )
 
-export default ImageSettings
+export default ImageSettingsComponent
