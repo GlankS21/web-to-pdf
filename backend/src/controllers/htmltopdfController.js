@@ -17,15 +17,16 @@ export const htmlToPdf = async (req, res) => {
     const format    = options.format || 'A4';
     const landscape = options.landscape || false;
 
-    // Calculate PDF width and use it as viewport to auto-fit content
-    const pdfWidth = landscape ? (PAPER_H[format] ?? 1123) : (PAPER_W[format] ?? 794);
+    // Calculate scale factor to fit 480px content into PDF width
+    const pdfWidth  = landscape ? (PAPER_H[format] ?? 1123) : (PAPER_W[format] ?? 794);
+    const scale     = pdfWidth / MOBILE_VP; // e.g., 794 / 480 = 1.654
 
-    console.log(`[htmlToPdf] format=${format} landscape=${landscape} pdfWidth=${pdfWidth}`);
+    console.log(`[htmlToPdf] format=${format} landscape=${landscape} scale=${scale.toFixed(2)}`);
 
     const pdfBuffer = await withBrowser(async (_browser, page) => {
       await page.emulateMediaType('screen');
-      // Set viewport to match PDF width so HTML renders at correct scale
-      await page.setViewport({ width: pdfWidth, height: 900, deviceScaleFactor: 1 });
+      // Keep 480px viewport same as preview
+      await page.setViewport({ width: MOBILE_VP, height: 900, deviceScaleFactor: 1 });
       await page.setContent(html, { waitUntil: 'networkidle2', timeout: 60_000 });
 
       await page.addStyleTag({
@@ -39,6 +40,8 @@ export const htmlToPdf = async (req, res) => {
           }
           html, body {
             background: #ffffff !important;
+            transform-origin: top left;
+            transform: scale(${scale});
           }
         `,
       });
