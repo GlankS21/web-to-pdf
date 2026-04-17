@@ -5,6 +5,8 @@ import { buildHeaderTemplate, buildFooterTemplate } from '../libs/pdftemplates.j
 import { saveHistory, UPLOADS_DIR } from '../libs/fileutils.js';
 import { saveSelectors, saveHeaderFooter } from '../libs/convertmemory.js';
 
+const MOBILE_VP = 480;
+
 export const htmlToPdf = async (req, res) => {
   const { html, options = {}, headerFooter, blockedSelectors, sourceUrl } = req.body;
   if (!html?.trim()) return res.status(400).json({ message: 'html is required' });
@@ -15,6 +17,8 @@ export const htmlToPdf = async (req, res) => {
     console.log(`[htmlToPdf] format=${options.format || 'A4'} landscape=${options.landscape || false} scale=${options.scale || 1}`);
 
     const pdfBuffer = await withBrowser(async (_browser, page) => {
+      // Set viewport 480px (same as preview) for 100% identical layout
+      await page.setViewport({ width: MOBILE_VP, height: 844 });
       await page.emulateMediaType('screen');
       console.log('[htmlToPdf] setting content...');
       // HTML từ preview đã có tất cả (inline CSS, fonts, images) - không cần load lại
