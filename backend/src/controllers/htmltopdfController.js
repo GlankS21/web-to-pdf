@@ -40,8 +40,6 @@ export const htmlToPdf = async (req, res) => {
           }
           html, body {
             background: #ffffff !important;
-            transform-origin: top left;
-            transform: scale(${scale});
           }
         `,
       });
@@ -50,6 +48,7 @@ export const htmlToPdf = async (req, res) => {
       const raw = await page.pdf({
         format,
         landscape,
+        scale, // Scale PDF output to fit A4/A3 width without changing layout
         margin: {
           top: options.marginTop || '20mm',
           right: options.marginRight || '10mm',
