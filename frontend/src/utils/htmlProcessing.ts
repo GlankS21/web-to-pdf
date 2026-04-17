@@ -85,25 +85,26 @@ export function sanitizeHtml(doc: Document): void {
 
   // Sanitize by computed style
   doc.querySelectorAll("*").forEach((el) => {
+    const htmlEl = el as HTMLElement;
     const s = window.getComputedStyle(el);
-    if (s.display === "none") el.style.setProperty("display", "none", "important");
+    if (s.display === "none") htmlEl.style.setProperty("display", "none", "important");
     else if (s.visibility === "hidden")
-      el.style.setProperty("visibility", "hidden", "important");
-    else if (s.opacity === "0") el.style.setProperty("opacity", "0", "important");
+      htmlEl.style.setProperty("visibility", "hidden", "important");
+    else if (s.opacity === "0") htmlEl.style.setProperty("opacity", "0", "important");
     else if (
       s.overflow === "hidden" &&
-      el.scrollHeight > el.clientHeight &&
-      el.clientHeight < 5
+      htmlEl.scrollHeight > htmlEl.clientHeight &&
+      htmlEl.clientHeight < 5
     )
-      el.style.setProperty("display", "none", "important");
+      htmlEl.style.setProperty("display", "none", "important");
   });
 
   // Remove scripts
   doc.querySelectorAll("script").forEach((s) => s.remove());
 
   // Disable links
-  doc.querySelectorAll("a[href]").forEach((a: any) => {
-    a.href = "javascript:void(0)";
+  doc.querySelectorAll("a[href]").forEach((a) => {
+    (a as HTMLAnchorElement).href = "javascript:void(0)";
   });
 
   // Disable forms
@@ -207,8 +208,9 @@ export function applyBlockedSelectors(
 ): void {
   if (!selectors?.length) return;
   selectors.forEach((sel) =>
-    doc.querySelectorAll(sel).forEach((el) =>
-      el.style.setProperty("display", "none", "important")
-    )
+    doc.querySelectorAll(sel).forEach((el) => {
+      const htmlEl = el as HTMLElement;
+      htmlEl.style.setProperty("display", "none", "important");
+    })
   );
 }

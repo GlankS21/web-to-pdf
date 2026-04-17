@@ -85,7 +85,7 @@ export function buildFooterTemplate(config?: { footerText?: string }): string {
 /**
  * Get CSS for PDF styling (hiding navbars, fixed elements, etc.)
  */
-export function getPdfStylesCSS(doc: Document): string {
+export function getPdfStylesCSS(): string {
   return BASE_PDF_CSS + `[data-pdf-hidden="true"] { display: none !important; }`;
 }
 
@@ -94,32 +94,33 @@ export function getPdfStylesCSS(doc: Document): string {
  */
 export function applyPdfStyles(doc: Document): void {
   const style = doc.createElement("style");
-  style.textContent = getPdfStylesCSS(doc);
+  style.textContent = getPdfStylesCSS();
   doc.head.appendChild(style);
 
   // Hide fixed/sticky elements and chrome UI
   doc.querySelectorAll("*").forEach((el) => {
+    const htmlEl = el as HTMLElement;
     const s = window.getComputedStyle(el);
     if (s.display === "none" || s.visibility === "hidden") return;
     if (s.position !== "fixed" && s.position !== "sticky") return;
 
-    const tag = el.tagName.toLowerCase();
-    const cls = typeof el.className === "string" ? el.className : "";
-    const id = el.id || "";
-    const label = [tag, cls, id, el.getAttribute("role") || "", el.getAttribute("aria-label") || ""].join(
+    const tag = htmlEl.tagName.toLowerCase();
+    const cls = typeof htmlEl.className === "string" ? htmlEl.className : "";
+    const id = htmlEl.id || "";
+    const label = [tag, cls, id, htmlEl.getAttribute("role") || "", htmlEl.getAttribute("aria-label") || ""].join(
       " "
     );
 
     if (CHROME_PATTERN.test(label)) {
-      el.style.setProperty("display", "none", "important");
+      htmlEl.style.setProperty("display", "none", "important");
       return;
     }
 
     if (s.position === "fixed") {
       const z = parseInt(s.zIndex) || 0;
-      const r = el.getBoundingClientRect();
+      const r = htmlEl.getBoundingClientRect();
       if (z > 999 || (r.width > window.innerWidth * 0.7 && r.height > 100)) {
-        el.style.setProperty("display", "none", "important");
+        htmlEl.style.setProperty("display", "none", "important");
       }
     }
   });

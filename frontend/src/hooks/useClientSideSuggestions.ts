@@ -134,7 +134,7 @@ export function useHybridSuggestions(
 
   // Check if we have client-side data
   useEffect(() => {
-    const hasData = client.suggestedSelectors.length > 0 || client.suggestedHeaderFooter;
+    const hasData = client.suggestedSelectors.length > 0 || !!client.suggestedHeaderFooter;
     setHasClientData(hasData);
 
     // If no client data and API provided, fetch from API
