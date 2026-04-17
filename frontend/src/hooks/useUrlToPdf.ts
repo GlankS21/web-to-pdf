@@ -140,8 +140,16 @@ export function useUrlToPdf() {
         })
         iframeDoc.getElementById('BLOCKER_STYLES_INJECTED')?.remove()
         const liveHtml = '<!DOCTYPE html>\n' + iframeDoc.documentElement.outerHTML
+
+        // Calculate scale based on format (preview viewport 480px)
+        const format = safeOpts.format || 'A4'
+        const PAPER_W: Record<string, number> = { A4: 794, A3: 1123, Letter: 816, Legal: 816 }
+        const PAPER_H: Record<string, number> = { A4: 1123, A3: 1587, Letter: 1056, Legal: 1344 }
+        const pdfWidth = safeOpts.landscape ? (PAPER_H[format] ?? 1123) : (PAPER_W[format] ?? 794)
+        const scale = pdfWidth / 480 // preview viewport is 480px
+
         response = await api.post(`${API}/html-to-pdf`,
-          { html: liveHtml, options: safeOpts, headerFooter, blockedSelectors: blockMode.blockedSelectors, sourceUrl: url },
+          { html: liveHtml, options: { ...safeOpts, scale }, headerFooter, blockedSelectors: blockMode.blockedSelectors, sourceUrl: url },
           { responseType: 'blob', withCredentials: true })
       } else {
         response = await api.post(`${API}/url-to-pdf`,

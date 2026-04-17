@@ -1,11 +1,9 @@
 import fs from 'fs';
 import path from 'path';
-
 import { withBrowser } from '../libs/puppeteerUtils.js';
 import { buildHeaderTemplate, buildFooterTemplate } from '../libs/pdftemplates.js';
 import { saveHistory, UPLOADS_DIR } from '../libs/fileutils.js';
 import { saveSelectors, saveHeaderFooter } from '../libs/convertmemory.js';
-import { MOBILE_UA, MOBILE_VP, PAPER_W, PAPER_H, removeBlankPages, injectPageBreak } from '../libs/pdfUtils.js';
 
 export const htmlToPdf = async (req, res) => {
   const { html, options = {}, headerFooter, blockedSelectors, sourceUrl } = req.body;
@@ -14,25 +12,11 @@ export const htmlToPdf = async (req, res) => {
   try {
     const filename = options.filename || `html-export-${Date.now()}.pdf`;
 
-    const format    = options.format || 'A4';
-    const landscape = options.landscape || false;
-
-    // Determine viewport based on format
-    // A4 (small): 480px (mobile), A3/A2 (large): 1440px (desktop)
-    const isLargeFormat = ['A3', 'A2', 'A1', 'A0'].includes(format);
-    const viewportWidth = isLargeFormat ? 1440 : MOBILE_VP; // 1440px for A3+, 480px for A4
-
-    // Calculate scale factor to fit viewport into PDF width
-    const pdfWidth  = landscape ? (PAPER_H[format] ?? 1123) : (PAPER_W[format] ?? 794);
-    const scale     = pdfWidth / viewportWidth; // e.g., 794 / 480 = 1.654 or 1123 / 1440 = 0.78
-
-    console.log(`[htmlToPdf] format=${format} landscape=${landscape} viewport=${viewportWidth} scale=${scale.toFixed(2)}`);
+    console.log(`[htmlToPdf] format=${options.format || 'A4'} landscape=${options.landscape || false} scale=${options.scale || 1}`);
 
     const pdfBuffer = await withBrowser(async (_browser, page) => {
       await page.emulateMediaType('screen');
-      // Set viewport based on format
-      await page.setViewport({ width: viewportWidth, height: 900, deviceScaleFactor: 1 });
-      await page.setContent(html, { waitUntil: 'networkidle2', timeout: 60_000 });
+      await page.setContent(html, { waitUntil: 'networkidle0' });
 
       await page.addStyleTag({
         content: `
@@ -48,12 +32,11 @@ export const htmlToPdf = async (req, res) => {
           }
         `,
       });
-      if (options.pageBreak) await injectPageBreak(page);
 
-      const raw = await page.pdf({
-        format,
-        landscape,
-        scale, // Scale PDF output to fit A4/A3 width without changing layout
+      return page.pdf({
+        format: options.format || 'A4',
+        landscape: options.landscape || false,
+        scale: options.scale || 1,
         margin: {
           top: options.marginTop || '20mm',
           right: options.marginRight || '10mm',
@@ -64,7 +47,6 @@ export const htmlToPdf = async (req, res) => {
         headerTemplate: buildHeaderTemplate(headerFooter),
         footerTemplate: buildFooterTemplate(headerFooter),
       });
-      return options.pageBreak ? removeBlankPages(raw) : raw;
     });
 
     const sessionId = req.cookies?.sessionId;
