@@ -17,16 +17,21 @@ export const htmlToPdf = async (req, res) => {
     const format    = options.format || 'A4';
     const landscape = options.landscape || false;
 
-    // Calculate scale factor to fit 480px content into PDF width
-    const pdfWidth  = landscape ? (PAPER_H[format] ?? 1123) : (PAPER_W[format] ?? 794);
-    const scale     = pdfWidth / MOBILE_VP; // e.g., 794 / 480 = 1.654
+    // Determine viewport based on format
+    // A4 (small): 480px (mobile), A3/A2 (large): 1440px (desktop)
+    const isLargeFormat = ['A3', 'A2', 'A1', 'A0'].includes(format);
+    const viewportWidth = isLargeFormat ? 1440 : MOBILE_VP; // 1440px for A3+, 480px for A4
 
-    console.log(`[htmlToPdf] format=${format} landscape=${landscape} scale=${scale.toFixed(2)}`);
+    // Calculate scale factor to fit viewport into PDF width
+    const pdfWidth  = landscape ? (PAPER_H[format] ?? 1123) : (PAPER_W[format] ?? 794);
+    const scale     = pdfWidth / viewportWidth; // e.g., 794 / 480 = 1.654 or 1123 / 1440 = 0.78
+
+    console.log(`[htmlToPdf] format=${format} landscape=${landscape} viewport=${viewportWidth} scale=${scale.toFixed(2)}`);
 
     const pdfBuffer = await withBrowser(async (_browser, page) => {
       await page.emulateMediaType('screen');
-      // Keep 480px viewport same as preview
-      await page.setViewport({ width: MOBILE_VP, height: 900, deviceScaleFactor: 1 });
+      // Set viewport based on format
+      await page.setViewport({ width: viewportWidth, height: 900, deviceScaleFactor: 1 });
       await page.setContent(html, { waitUntil: 'networkidle2', timeout: 60_000 });
 
       await page.addStyleTag({
