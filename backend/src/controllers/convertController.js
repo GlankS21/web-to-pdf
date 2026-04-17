@@ -55,7 +55,10 @@ export const previewWebsite = async (req, res) => {
     log(`[preview] ${url}${mobile ? ' (mobile)' : ''}`);
 
     const html = await withBrowser(async (_browser, page) => {
-      if (mobile) await page.setUserAgent(MOBILE_UA);
+      if (mobile) {
+        await page.setUserAgent(MOBILE_UA);
+        await page.setViewport({ width: MOBILE_VP, height: 844 });
+      }
       await gotoPage(page, url, { log, fast: true });
 
       log('[preview] processing HTML...');
