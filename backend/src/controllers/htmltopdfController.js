@@ -17,7 +17,8 @@ export const htmlToPdf = async (req, res) => {
     const pdfBuffer = await withBrowser(async (_browser, page) => {
       await page.emulateMediaType('screen');
       console.log('[htmlToPdf] setting content...');
-      await page.setContent(html, { waitUntil: 'networkidle0', timeout: 30000 });
+      // HTML từ preview đã có tất cả (inline CSS, fonts, images) - không cần load lại
+      await page.setContent(html);
 
       console.log('[htmlToPdf] adding styles...');
       await page.addStyleTag({
