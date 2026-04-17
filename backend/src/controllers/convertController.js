@@ -241,6 +241,8 @@ export const urlToPdf = async (req, res) => {
         await page.setViewport({ width: viewportW, height: 900 });
       }
 
+      // Use screen media type (same as preview) for consistency
+      await page.emulateMediaType('screen');
       await gotoPage(page, url);
       await applyBlockedSelectors(page, blockedSelectors);
       await injectPdfPreset(page);
