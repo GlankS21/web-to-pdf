@@ -141,7 +141,7 @@ export function useUrlToPdf() {
         iframeDoc.getElementById('BLOCKER_STYLES_INJECTED')?.remove()
         const liveHtml = '<!DOCTYPE html>\n' + iframeDoc.documentElement.outerHTML
         response = await api.post(`${API}/html-to-pdf`,
-          { html: liveHtml, options: { ...safeOpts, mobile: true }, headerFooter, viewportWidth: iframeRef.current.offsetWidth, blockedSelectors: blockMode.blockedSelectors, sourceUrl: url },
+          { html: liveHtml, options: safeOpts, headerFooter, blockedSelectors: blockMode.blockedSelectors, sourceUrl: url },
           { responseType: 'blob', withCredentials: true })
       } else {
         response = await api.post(`${API}/url-to-pdf`,

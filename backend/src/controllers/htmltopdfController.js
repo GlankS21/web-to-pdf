@@ -8,26 +8,24 @@ import { saveSelectors, saveHeaderFooter } from '../libs/convertmemory.js';
 import { MOBILE_UA, MOBILE_VP, PAPER_W, PAPER_H, removeBlankPages, injectPageBreak } from '../libs/pdfUtils.js';
 
 export const htmlToPdf = async (req, res) => {
-  const { html, options = {}, headerFooter, viewportWidth, blockedSelectors, sourceUrl } = req.body;
+  const { html, options = {}, headerFooter, blockedSelectors, sourceUrl } = req.body;
   if (!html?.trim()) return res.status(400).json({ message: 'html is required' });
 
   try {
     const filename = options.filename || `html-export-${Date.now()}.pdf`;
 
-    const format      = options.format || 'A4';
-    const landscape   = options.landscape || false;
-    const mobile      = options.mobile === true;
+    const format    = options.format || 'A4';
+    const landscape = options.landscape || false;
 
-    const paperW   = landscape ? (PAPER_H[format] ?? 1123) : (PAPER_W[format] ?? 794);
-    const viewportW = Math.max(paperW, 1200);
-    const vpWidth  = viewportWidth || (mobile ? MOBILE_VP : viewportW);
+    // Calculate PDF width and use it as viewport to auto-fit content
+    const pdfWidth = landscape ? (PAPER_H[format] ?? 1123) : (PAPER_W[format] ?? 794);
 
-    console.log(`[htmlToPdf] format=${format} mobile=${mobile} vpWidth=${vpWidth}`);
+    console.log(`[htmlToPdf] format=${format} landscape=${landscape} pdfWidth=${pdfWidth}`);
 
     const pdfBuffer = await withBrowser(async (_browser, page) => {
       await page.emulateMediaType('screen');
-      if (mobile) await page.setUserAgent(MOBILE_UA);
-      await page.setViewport({ width: vpWidth, height: 900, deviceScaleFactor: 1 });
+      // Set viewport to match PDF width so HTML renders at correct scale
+      await page.setViewport({ width: pdfWidth, height: 900, deviceScaleFactor: 1 });
       await page.setContent(html, { waitUntil: 'networkidle2', timeout: 60_000 });
 
       await page.addStyleTag({
