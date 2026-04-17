@@ -16,8 +16,10 @@ export const htmlToPdf = async (req, res) => {
 
     const pdfBuffer = await withBrowser(async (_browser, page) => {
       await page.emulateMediaType('screen');
-      await page.setContent(html, { waitUntil: 'networkidle0' });
+      console.log('[htmlToPdf] setting content...');
+      await page.setContent(html, { waitUntil: 'networkidle0', timeout: 30000 });
 
+      console.log('[htmlToPdf] adding styles...');
       await page.addStyleTag({
         content: `
           *, *::before, *::after {
@@ -33,7 +35,8 @@ export const htmlToPdf = async (req, res) => {
         `,
       });
 
-      return page.pdf({
+      console.log('[htmlToPdf] generating PDF...');
+      const pdf = await page.pdf({
         format: options.format || 'A4',
         landscape: options.landscape || false,
         scale: options.scale || 1,
@@ -47,6 +50,8 @@ export const htmlToPdf = async (req, res) => {
         headerTemplate: buildHeaderTemplate(headerFooter),
         footerTemplate: buildFooterTemplate(headerFooter),
       });
+      console.log('[htmlToPdf] PDF generated successfully');
+      return pdf;
     });
 
     const sessionId = req.cookies?.sessionId;
