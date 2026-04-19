@@ -110,22 +110,39 @@ export function useBlockMode(
     return () => { clearTimeout(timer); iframe.removeEventListener('load', apply) }
   }, [blockedSelectors, previewHtml])
 
+  const unblockElements = (doc: Document, sel: string) => {
+    try {
+      doc.querySelectorAll(sel).forEach(el => {
+        el.classList.remove('iframe-blocked')
+        ;(el as HTMLElement).style.removeProperty('display')
+        el.removeAttribute('data-pdf-blocked')
+      })
+    } catch {}
+  }
+
   const handleUndo = () => {
     if (!blockedSelectors.length) return
     const last = blockedSelectors[blockedSelectors.length - 1]
     setBlockedSelectors(prev => prev.slice(0, -1))
-    iframeRef.current?.contentDocument?.querySelector(last)?.classList.remove('iframe-blocked')
+    const doc = iframeRef.current?.contentDocument
+    if (doc) unblockElements(doc, last)
   }
 
   const handleReset = () => {
-    iframeRef.current?.contentDocument
-      ?.querySelectorAll('.iframe-blocked')
-      .forEach(el => el.classList.remove('iframe-blocked'))
+    const doc = iframeRef.current?.contentDocument
+    if (doc) {
+      doc.querySelectorAll('[data-pdf-blocked]').forEach(el => {
+        el.classList.remove('iframe-blocked')
+        ;(el as HTMLElement).style.removeProperty('display')
+        el.removeAttribute('data-pdf-blocked')
+      })
+    }
     setBlockedSelectors([])
   }
 
   const removeSelector = (sel: string) => {
-    iframeRef.current?.contentDocument?.querySelector(sel)?.classList.remove('iframe-blocked')
+    const doc = iframeRef.current?.contentDocument
+    if (doc) unblockElements(doc, sel)
     setBlockedSelectors(prev => prev.filter(s => s !== sel))
   }
 

@@ -44,6 +44,7 @@ export const urlToImage = async (req, res) => {
     const imageBuffer = cached?.page
       ? await (async () => {
           const page = cached.page;
+          await page.setJavaScriptEnabled(false);
           await page.setViewport({ width, height });
           await page.emulateMediaType('screen');
           return screenshotFromPage(page);

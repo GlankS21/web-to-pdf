@@ -27,9 +27,6 @@ export const htmlToPdf = async (req, res) => {
       await page.emulateMediaType('screen');
       await page.setContent(html, { waitUntil: 'load' });
       await waitForImages(page);
-      await page.addStyleTag({
-        content: BASE_PDF_CSS + `*, *::before, *::after { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }`,
-      });
 
       const raw = await page.pdf({
         format, landscape,

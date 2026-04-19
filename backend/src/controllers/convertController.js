@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, pushGraphicsState, popGraphicsState, moveTo, lineTo, closePath, clip, endPath } from 'pdf-lib';
 import { launchBrowser, createPage, withBrowser, gotoPage } from '../libs/puppeteerUtils.js';
 import { buildHeaderTemplate, buildFooterTemplate } from '../libs/pdftemplates.js';
 import { createFilename, saveHistory, UPLOADS_DIR } from '../libs/fileutils.js';
@@ -34,12 +34,24 @@ const renderScreenshotPdf = async (pngBuffer, { format, landscape, mTop, mRight,
 
   for (let i = 0; i < pageCount; i++) {
     const p = doc.addPage([pageW, pageH]);
+    // Clip to the printable area so the image never bleeds into margins of adjacent pages
+    p.pushOperators(
+      pushGraphicsState(),
+      moveTo(marginLeftPt, marginBottomPt),
+      lineTo(marginLeftPt + availW, marginBottomPt),
+      lineTo(marginLeftPt + availW, marginBottomPt + availH),
+      lineTo(marginLeftPt, marginBottomPt + availH),
+      closePath(),
+      clip(),
+      endPath(),
+    );
     p.drawImage(img, {
       x: marginLeftPt,
       y: baseY + i * availH,
       width: availW,
       height: scaledH,
     });
+    p.pushOperators(popGraphicsState());
   }
 
   return Buffer.from(await doc.save());
@@ -77,7 +89,7 @@ const capturePageHtml = async (page, url, { log = console.log, vpWidth } = {}) =
     const step = Math.max(300, Math.floor(window.innerHeight * 0.8));
     for (let y = 0; y <= maxY; y += step) {
       window.scrollTo(0, y);
-      await new Promise(r => setTimeout(r, 60));
+      await new Promise(r => setTimeout(r, 25));
     }
     // Return to top so preview starts from first screen
     window.scrollTo(0, 0);
@@ -92,6 +104,12 @@ const capturePageHtml = async (page, url, { log = console.log, vpWidth } = {}) =
     )),
     new Promise(r => setTimeout(r, 6_000)),
   ]);
+
+  // Wait for web fonts to finish loading before inlining
+  await Promise.race([
+    page.evaluate(() => document.fonts?.ready ?? Promise.resolve()),
+    new Promise(r => setTimeout(r, 4_000)),
+  ]).catch(() => {});
 
   log('[capture] absolutifying URLs...');
   await page.evaluate(baseUrl => {
@@ -125,6 +143,28 @@ const capturePageHtml = async (page, url, { log = console.log, vpWidth } = {}) =
     vp.setAttribute('content', `width=${w}, initial-scale=1`);
   }, vpWidth);
 
+  log('[capture] settling stylesheets/fonts...');
+  await Promise.race([
+    page.evaluate(async () => {
+      const isSheetReady = () =>
+        [...document.querySelectorAll('link[rel="stylesheet"]')].every((ln) => {
+          try { return !!ln.sheet; } catch { return true; }
+        });
+
+      const start = Date.now();
+      while (!isSheetReady() && Date.now() - start < 1800) {
+        await new Promise(r => setTimeout(r, 80));
+      }
+
+      try {
+        if (document.fonts?.ready) await document.fonts.ready;
+      } catch {}
+
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    }),
+    new Promise(r => setTimeout(r, 2200)),
+  ]).catch(() => {});
+
   log('[capture] inlining fonts...');
   await page.evaluate(async baseUrl => {
     const abs = u => {
@@ -145,20 +185,21 @@ const capturePageHtml = async (page, url, { log = console.log, vpWidth } = {}) =
     }
     if (!fontRules.length) return;
     const inlined = [];
-    for (const rule of fontRules) {
+    await Promise.all(fontRules.map(async rule => {
       let css = rule;
-      for (const [full, rawUrl] of rule.matchAll(/url\(['"]?([^'")]+)['"]?\)/g)) {
-        if (rawUrl.startsWith('data:')) continue;
+      const matches = [...rule.matchAll(/url\(['"]?([^'")]+)['"]?\)/g)];
+      await Promise.all(matches.map(async ([full, rawUrl]) => {
+        if (rawUrl.startsWith('data:')) return;
         try {
           const resp = await fetch(abs(rawUrl));
-          if (!resp.ok) continue;
+          if (!resp.ok) return;
           const blob = await resp.blob();
           const dataUrl = await new Promise(resolve => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.readAsDataURL(blob); });
           css = css.replace(full, `url('${dataUrl}')`);
         } catch {}
-      }
+      }));
       inlined.push(css);
-    }
+    }));
     if (inlined.length) {
       const style = document.createElement('style');
       style.id = 'INLINED_FONTS';
@@ -228,8 +269,14 @@ export const previewWebsite = async (req, res) => {
 export const getPreview = (req, res) => {
   const html = getPreviewHtml(req.params.id);
   if (!html) return res.status(404).send('Preview not found or expired');
+  
+  // Remove all scripts to prevent interference with block mode
+  const cleanHtml = html
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
+    .replace(/\son\w+\s*=\s*["'][^"']*["']/gi, '');
+  
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.send(html);
+  res.send(cleanHtml);
 };
 
 export const getSuggestedHeaderFooter = (req, res) => {
@@ -361,12 +408,12 @@ export const convertPreview = async (req, res) => {
     const settlePage = async (pdfPage) => {
       // Let microtasks/layout settle a bit
       try { await pdfPage.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); } catch {}
-      try { await pdfPage.waitForNetworkIdle({ idleTime: 800, timeout: 8_000 }); } catch {}
+      try { await pdfPage.waitForNetworkIdle({ idleTime: 400, timeout: 4_000 }); } catch {}
       try {
         await pdfPage.evaluate(() =>
           Promise.race([
             (document.fonts?.ready ?? Promise.resolve()),
-            new Promise(r => setTimeout(r, 2_000)),
+            new Promise(r => setTimeout(r, 1_000)),
           ])
         );
       } catch {}
@@ -406,30 +453,49 @@ export const convertPreview = async (req, res) => {
       });
     };
 
-    // Fast path: screenshot from cached preview page and pack to PDF.
-    // This follows preview visual output more closely and avoids page.pdf hangs on heavy sites.
     let raw;
     try {
       console.log('[convertPreview] cached-page screenshot start');
+      await page.setOfflineMode(true).catch(() => {});
       await page.setViewport({ width: renderViewportW, height: MOBILE_H });
       await page.emulateMediaType('screen');
+      await page.addStyleTag({ content: BASE_PDF_CSS }).catch(() => {});
       if (blockedSelectors.length > 0) await applyBlockedSelectors(page, blockedSelectors);
-      await withTimeout(waitForImages(page, 8_000), 10_000, 'cached-page.waitForImages');
-      const shot = await withTimeout(
-        page.screenshot({ type: 'png', fullPage: true, captureBeyondViewport: true }),
-        35_000,
-        'cached-page.screenshot',
-      );
-      raw = await withTimeout(
-        renderScreenshotPdf(shot, { format, landscape, mTop, mRight, mBottom, mLeft }),
-        15_000,
-        'cached-page.pack-pdf',
-      );
-      console.log('[convertPreview] cached-page screenshot done');
+
+      if (options.displayHeaderFooter) {
+        console.log('[convertPreview] using page.pdf() for header/footer support');
+        if (options.pageBreak) await injectPageBreak(page);
+        await settlePage(page);
+        raw = await withTimeout(
+          page.pdf({
+            format, landscape,
+            margin: { top: mTop, right: mRight, bottom: mBottom, left: mLeft },
+            displayHeaderFooter: true,
+            headerTemplate: buildHeaderTemplate(headerFooter),
+            footerTemplate: buildFooterTemplate(headerFooter),
+            printBackground: true,
+            scale: 1,
+            preferCSSPageSize: false,
+          }),
+          35_000,
+          'cached-page.pdf',
+        );
+      } else {
+        const shot = await withTimeout(
+          page.screenshot({ type: 'png', fullPage: true, captureBeyondViewport: true }),
+          30_000,
+          'cached-page.screenshot',
+        );
+        raw = await withTimeout(
+          renderScreenshotPdf(shot, { format, landscape, mTop, mRight, mBottom, mLeft }),
+          15_000,
+          'cached-page.pack-pdf',
+        );
+      }
+      console.log('[convertPreview] cached-page done');
     } catch (cachedErr) {
       console.warn('[convertPreview] cached-page screenshot failed, fallback to snapshot:', cachedErr?.message || cachedErr);
       raw = await withBrowser(async (_browser, pdfPage) => {
-        // Freeze DOM snapshot: don't allow client app scripts to re-hydrate/re-layout.
         await pdfPage.setJavaScriptEnabled(false);
 
         const ensuredBaseHtml = (() => {
@@ -479,6 +545,7 @@ export const convertPreview = async (req, res) => {
           });
         } catch {}
 
+        await pdfPage.addStyleTag({ content: BASE_PDF_CSS }).catch(() => {});
         await withTimeout(waitForImages(pdfPage, 8_000), 10_000, 'waitForImages');
         console.log('[convertPreview] snapshot screenshot start');
         const shot = await withTimeout(

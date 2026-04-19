@@ -67,18 +67,6 @@ export function useUrlToImage() {
           options,
           blockedSelectors: blockMode.blockedSelectors,
         }
-      } else if (previewHtml && iframeRef.current) {
-        const iframeDoc = iframeRef.current.contentDocument
-        if (iframeDoc) {
-          iframeDoc.querySelectorAll('.iframe-hover-highlight').forEach(el => el.classList.remove('iframe-hover-highlight'))
-          iframeDoc.getElementById('__block_mode_styles')?.remove()
-          iframeDoc.querySelectorAll('.iframe-blocked').forEach(el => {
-            ;(el as HTMLElement).style.setProperty('display', 'none', 'important')
-            el.classList.remove('iframe-blocked')
-          })
-        }
-        const liveHtml = '<!DOCTYPE html>\n' + (iframeDoc?.documentElement.outerHTML ?? '')
-        payload = { url, html: liveHtml, options, blockedSelectors: blockMode.blockedSelectors }
       } else {
         payload = { url: result.ok ? result.url : url, options, blockedSelectors: blockMode.blockedSelectors }
       }

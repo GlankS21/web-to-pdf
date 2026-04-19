@@ -108,23 +108,15 @@ export const applyBlockedSelectors = async (page, selectors) => {
     sels.forEach(sel => document.querySelectorAll(sel).forEach(el =>
       el.style.setProperty('display', 'none', 'important')));
   }, selectors);
-  await new Promise(r => setTimeout(r, 500));
   await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-  await new Promise(r => setTimeout(r, 800));
 };
 
 export const BASE_PDF_CSS = `
   html, body {
     background: #ffffff !important;
-    background-color: #ffffff !important;
     background-image: none !important;
-    margin-top: 0 !important;
-    padding-top: 0 !important;
-  }
-  body > *:first-of-type, body > *:first-of-type * {
-    margin-top: 0 !important;
-    padding-top: 0 !important;
-    page-break-before: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
   }
   *, *::before, *::after {
     transition: none !important;

@@ -25,7 +25,9 @@ const BLOCKED_HOSTS = [
   'www.google-analytics.com', 'analytics.google.com',
   'googletagmanager.com', 'www.googletagservices.com',
   'ssl.google-analytics.com', 'www.recaptcha.net', 'recaptcha.google.com',
-  'www.gstatic.com', 'fonts.googleapis.com', 'fonts.gstatic.com',
+  'www.gstatic.com',
+  // NOTE: fonts.googleapis.com and fonts.gstatic.com are intentionally NOT blocked
+  // so that web fonts load correctly and can be inlined for PDF/screenshot output.
   'maps.googleapis.com', 'translate.googleapis.com',
   'connect.facebook.net', 'www.facebook.com', 'graph.facebook.com',
   'platform.twitter.com', 'syndication.twitter.com', 'abs.twimg.com',
@@ -119,12 +121,12 @@ export const loadPage = async (page, url, { timeout = 60_000, fast = false, log 
   page.on('requestfailed', onDone);
 
   try {
-    await page.goto(url, { waitUntil: 'networkidle2', timeout: fast ? 15_000 : timeout });
-    _log('[load] networkidle2');
+    await page.goto(url, { waitUntil: fast ? 'load' : 'networkidle2', timeout: fast ? 12_000 : timeout });
+    _log(fast ? '[load] load' : '[load] networkidle2');
   } catch {
-    _log('[load] networkidle2 timeout, fallback to domcontentloaded');
+    _log('[load] timeout, fallback to domcontentloaded');
     try {
-      await page.goto(url, { waitUntil: 'domcontentloaded', timeout: fast ? 10_000 : timeout });
+      await page.goto(url, { waitUntil: 'domcontentloaded', timeout: fast ? 8_000 : timeout });
       _log('[load] domcontentloaded');
     } catch (e) {
       _log('[load] navigation failed: ' + e.message);

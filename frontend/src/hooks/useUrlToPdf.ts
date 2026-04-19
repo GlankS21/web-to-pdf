@@ -40,6 +40,7 @@ export function useUrlToPdf() {
   const [pdfPreview, setPdfPreview]                 = useState<string | null>(null)
   const [previewHtml, setPreviewHtml]               = useState<string | null>(null)
   const [previewId, setPreviewId]                   = useState<string | null>(null)
+  const [previewViewportW, setPreviewViewportW]     = useState<number | null>(null)
   const [suggestedSelectors, setSuggestedSelectors] = useState<string[]>([])
   const [toast, setToast]                           = useState<{ msg: string; type: 'ok' | 'err' } | null>(null)
   const [logs, setLogs]                             = useState<string[]>([])
@@ -110,12 +111,14 @@ export function useUrlToPdf() {
     const result = validateUrl(url)
     if (!result.ok) { setUrlError(result.error); return }
     setUrlError(null); setLoading('preview'); setPdfPreview(null); setPreviewHtml(null); setPreviewId(null)
+    setPreviewViewportW(null)
     blockMode.setIsBlockMode(false); setLogs([])
     try {
-      const id = await convertService.streamPreview(result.url, calcPdfLayout(options).printableW, msg => setLogs(prev => [...prev, msg]))
+      const layout = calcPdfLayout(options)
+      const id = await convertService.streamPreview(result.url, layout.printableW, msg => setLogs(prev => [...prev, msg]))
       if (id) {
         const html = await convertService.getPreviewHtml(id)
-        setPreviewId(id); setPreviewHtml(html); showToast('Edit PDF loaded')
+        setPreviewId(id); setPreviewHtml(html); setPreviewViewportW(layout.printableW); showToast('Edit PDF loaded')
       }
     } catch (e: any) { showToast(e.message || 'Failed to load preview', 'err') }
     finally { setLoading(null) }
@@ -128,41 +131,32 @@ export function useUrlToPdf() {
     try {
       const safeUrl = result.url
       const safeOpts = { ...options, filename: sanitizeFilename(options.filename) }
-
-      // Always run hidden pipeline: preview -> convert-preview
-      // to keep Convert output consistent with Edit Preview flow.
+      const layout = calcPdfLayout(options)
       setLogs([])
-      const generatedPreviewId = await convertService.streamPreview(
-        safeUrl,
-        calcPdfLayout(options).printableW,
-        msg => setLogs(prev => [...prev, msg]),
-      )
-      if (!generatedPreviewId) throw new Error('Failed to prepare hidden preview')
+
+      // Reuse existing preview cache if available — avoids reloading the page
+      let activePreviewId = previewId
+      const needsPreviewReload = !activePreviewId || previewViewportW !== layout.printableW
+      if (needsPreviewReload) {
+        const generatedPreviewId = await convertService.streamPreview(
+          safeUrl,
+          layout.printableW,
+          msg => setLogs(prev => [...prev, msg]),
+        )
+        if (!generatedPreviewId) throw new Error('Failed to prepare hidden preview')
+        activePreviewId = generatedPreviewId
+        setPreviewId(generatedPreviewId)
+        setPreviewViewportW(layout.printableW)
+      }
 
       const blob = await convertService.convertPreview({
-        previewId: generatedPreviewId,
+        previewId: activePreviewId,
         url: safeUrl,
         options: safeOpts,
-        blockedSelectors: previewId ? blockMode.blockedSelectors : [],
+        blockedSelectors: blockMode.blockedSelectors,
         headerFooter,
       })
-      setPdfPreview(URL.createObjectURL(blob)); setPreviewHtml(null); setPreviewId(null); showToast('PDF generated')
-    } catch {
-      // Fallback path keeps conversion available even if preview cache expires/restarts.
-      try {
-        const safeUrl = result.url
-        const safeOpts = { ...options, filename: sanitizeFilename(options.filename) }
-        const blob = await convertService.convertUrlToPdf({
-          url: safeUrl,
-          options: safeOpts,
-          blockedSelectors: [],
-          headerFooter,
-        })
-        setPdfPreview(URL.createObjectURL(blob)); setPreviewHtml(null); setPreviewId(null)
-        showToast('PDF generated (fallback mode)')
-      } catch {
-        showToast('PDF generation failed', 'err')
-      }
+      setPdfPreview(URL.createObjectURL(blob)); setPreviewHtml(null); setPreviewId(null); setPreviewViewportW(null); showToast('PDF generated')
     }
     finally { setLoading(null) }
   }

@@ -52,10 +52,12 @@ const PdfSettingsComponent: React.FC<Props> = ({ options, headerFooter, onChange
         <p>Header/footer</p>
         <button className={`setting-item-toggle ${options.displayHeaderFooter ? 'on' : ''}`} onClick={() => onChange('displayHeaderFooter', !options.displayHeaderFooter)} />
       </div>
+      {/* TODO: Fix page break feature - currently has bugs
       <div className="setting-item">
         <p>Page break</p>
         <button className={`setting-item-toggle ${options.pageBreak ? 'on' : ''}`} onClick={() => onChange('pageBreak', !options.pageBreak)} />
       </div>
+      */}
     </div>
 
     <div className="setting-group">

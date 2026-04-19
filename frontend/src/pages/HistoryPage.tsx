@@ -153,7 +153,7 @@ const HistoryPage: React.FC = () => {
                       </td>
                       <td><span className="hs-date">{formatDate(item.createdAt)}</span></td>
                       <td>
-                        <button className="btn-sm" onClick={() => handleDownload(item)} style={{ gap:5 }}>
+                        <button className="btn-primary" onClick={() => handleDownload(item)} style={{ gap:5 }}>
                           <IcoDownload /> Download
                         </button>
                       </td>

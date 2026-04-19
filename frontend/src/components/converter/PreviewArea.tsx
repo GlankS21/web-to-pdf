@@ -54,34 +54,88 @@ const PreviewArea: React.FC<Props> = ({
   downloadLabel, imageFormat, pdfLayout,
   onToggleBlockMode, onUndo, onReset, onDownload, onClearResult, onRemoveSelector,
 }) => {
+  const mainRef = useRef<HTMLDivElement>(null)
   const outerRef  = useRef<HTMLDivElement>(null)
-  const [scale, setScale]     = useState(1)
+  const [containerW, setContainerW] = useState(0)
+  const [frameMetrics, setFrameMetrics] = useState<Record<string, { w: number; h: number }>>({})
 
   const paperW = pdfLayout?.paperW ?? 794
   const mTop   = pdfLayout?.mTop   ?? 76
   const mBottom = pdfLayout?.mBottom ?? 76
   const mLeft   = pdfLayout?.mLeft  ?? 38
   const printableW = pdfLayout?.printableW ?? 718
+  const paperH = pdfLayout?.paperH ?? 1123
+  const frameKey = `${previewHtml ? '1' : '0'}-${paperW}-${paperH}-${printableW}`
+  const frameMetric = frameMetrics[frameKey]
+  const iframeContentW = frameMetric?.w ?? printableW
+  const iframeContentH = frameMetric?.h ?? paperH
+  const sideGutter = 12
+  const scale = containerW > 0 ? Math.min(1, (containerW - sideGutter * 2) / paperW) : 1
+  const iframeFitScale = iframeContentW > 0 ? Math.min(1, printableW / iframeContentW) : 1
+  const iframeScaledH = Math.max(1, iframeContentH * iframeFitScale)
+  
+  const handleIframeLoad = () => {
+    try {
+      const doc = iframeRef.current?.contentDocument
+      if (!doc) return
 
-  // recompute scale whenever the outer container resizes
+      if (!doc.getElementById('__preview_fit_guard')) {
+        const style = doc.createElement('style')
+        style.id = '__preview_fit_guard'
+        style.textContent = `
+          html, body { max-width: 100% !important; overflow-x: hidden !important; }
+          img, video, canvas, svg, iframe, table, pre { max-width: 100% !important; }
+        `
+        doc.head.appendChild(style)
+      }
+
+      const syncSize = () => {
+        const w = Math.max(
+          doc.documentElement.scrollWidth || 0,
+          doc.documentElement.clientWidth || 0,
+          doc.body?.scrollWidth || 0,
+          doc.body?.clientWidth || 0,
+        )
+        const h = Math.max(
+          doc.documentElement.scrollHeight || 0,
+          doc.documentElement.clientHeight || 0,
+          doc.body?.scrollHeight || 0,
+          doc.body?.clientHeight || 0,
+        )
+        if (w && w > 0 && h && h > 0) {
+          setFrameMetrics(prev => {
+            const current = prev[frameKey]
+            if (current?.w === w && current?.h === h) return prev
+            return { ...prev, [frameKey]: { w, h } }
+          })
+        }
+      }
+      syncSize()
+      requestAnimationFrame(syncSize)
+      setTimeout(syncSize, 250)
+      setTimeout(syncSize, 900)
+    } catch {
+      // ignore iframe measurement errors
+    }
+  }
+
   useEffect(() => {
-    const el = outerRef.current
+    const el = mainRef.current
     if (!el) return
     const ro = new ResizeObserver(([entry]) => {
-      const available = entry.contentRect.width - 48 // 24px gutter each side
-      setScale(Math.min(1, available / paperW))
+      setContainerW(entry.contentRect.width)
     })
     ro.observe(el)
     return () => ro.disconnect()
-  }, [paperW])
+  }, [])
 
-  const pageNaturalH = mTop + (pdfLayout?.paperH || 1123) + mBottom
+  const pageNaturalH = mTop + iframeScaledH + mBottom
 
   const hasContent = !!(previewHtml || resultUrl || loading)
   const dl = downloadLabel ?? (resultType === 'pdf' ? 'Download PDF' : `Download ${(imageFormat ?? 'PNG').toUpperCase()}`)
 
   return (
-    <div className="preview-main">
+    <div className="preview-main" ref={mainRef}>
       {(previewHtml || resultUrl) && (
         <div className="preview-bar">
           {previewHtml && (
@@ -147,7 +201,7 @@ const PreviewArea: React.FC<Props> = ({
         <div className="preview-a4-outer" ref={outerRef}>
           {/* scale-compensating wrapper so scroll height is correct */}
           <div style={{
-            margin: '24px auto',
+            margin: `${sideGutter}px auto`,
             width: paperW * scale,
             height: pageNaturalH * scale,
             flexShrink: 0,
@@ -158,26 +212,39 @@ const PreviewArea: React.FC<Props> = ({
               style={{
                 position: 'relative',
                 width: paperW,
+                overflow: 'hidden',
                 transformOrigin: 'top left',
                 transform: `scale(${scale})`,
               }}
             >
               {isBlockMode && <div className="preview-block-overlay" />}
               <div style={{ paddingTop: mTop, paddingBottom: mBottom }}>
+                <div
+                  style={{
+                    marginLeft: mLeft,
+                    width: printableW,
+                    height: iframeScaledH,
+                    overflow: 'hidden',
+                  }}
+                >
                 <iframe
+                  key={frameKey}
                   ref={iframeRef}
                   srcDoc={previewHtml}
                   sandbox="allow-scripts allow-same-origin"
-                  scrolling="yes"
+                  scrolling="no"
+                  onLoad={handleIframeLoad}
                   style={{
                     display: 'block',
-                    marginLeft: mLeft,
-                    width: printableW,
-                    height: pdfLayout?.paperH || 1123,
+                    width: iframeContentW,
+                    height: iframeContentH,
                     border: 'none',
-                    overflow: 'auto',
+                    overflow: 'hidden',
+                    transform: `scale(${iframeFitScale})`,
+                    transformOrigin: 'top left',
                   }}
                 />
+                </div>
               </div>
             </div>
           </div>
