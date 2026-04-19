@@ -150,7 +150,7 @@ export function useUrlToPdf() {
       }
 
       const blob = await convertService.convertPreview({
-        previewId: activePreviewId,
+        previewId: activePreviewId ?? undefined,
         url: safeUrl,
         options: safeOpts,
         blockedSelectors: blockMode.blockedSelectors,
