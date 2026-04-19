@@ -19,12 +19,7 @@ function App() {
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
-    // Cleanup: xóa auth_token cũ nếu có (migration từ localStorage)
     localStorage.removeItem('auth_token')
-
-    // Luôn thử refresh token trên startup
-    // Nếu có refreshToken ở cookie → lấy accessToken mới
-    // Nếu không có → API trả 401, là bình thường
     refresh().finally(() => setReady(true))
   }, [])
 

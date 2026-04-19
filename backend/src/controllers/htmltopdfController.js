@@ -1,11 +1,10 @@
 import fs from 'fs';
 import path from 'path';
 import { withBrowser } from '../libs/puppeteerUtils.js';
-import { buildHeaderTemplate, buildFooterTemplate } from '../libs/pdftemplates.js';
 import { saveHistory, UPLOADS_DIR } from '../libs/fileutils.js';
 import { saveSelectors, saveHeaderFooter } from '../libs/convertmemory.js';
-
-const MOBILE_VP = 480;
+import { buildHeaderTemplate, buildFooterTemplate } from '../libs/pdftemplates.js';
+import { BASE_PDF_CSS, removeBlankPages, waitForImages, MOBILE_H, MM_TO_PX, PAPER_W, PAPER_H } from '../libs/pdfUtils.js';
 
 export const htmlToPdf = async (req, res) => {
   const { html, options = {}, headerFooter, blockedSelectors, sourceUrl } = req.body;
@@ -14,49 +13,34 @@ export const htmlToPdf = async (req, res) => {
   try {
     const filename = options.filename || `html-export-${Date.now()}.pdf`;
 
-    console.log(`[htmlToPdf] format=${options.format || 'A4'} landscape=${options.landscape || false} scale=${options.scale || 1}`);
+    const format    = options.format || 'A4';
+    const landscape = options.landscape || false;
+    const mTop      = options.marginTop    || '20mm';
+    const mBottom   = options.marginBottom || '20mm';
+    const mLeft     = options.marginLeft   || '10mm';
+    const mRight    = options.marginRight  || '10mm';
+    const paperW    = landscape ? (PAPER_H[format] ?? 1123) : (PAPER_W[format] ?? 794);
+    const printableW = Math.round(paperW - parseFloat(mLeft) * MM_TO_PX - parseFloat(mRight) * MM_TO_PX);
 
     const pdfBuffer = await withBrowser(async (_browser, page) => {
-      // Set viewport 480px (same as preview) for 100% identical layout
-      await page.setViewport({ width: MOBILE_VP, height: 844 });
+      await page.setViewport({ width: printableW, height: MOBILE_H });
       await page.emulateMediaType('screen');
-      console.log('[htmlToPdf] setting content...');
-      // HTML từ preview đã có tất cả (inline CSS, fonts, images) - không cần load lại
-      await page.setContent(html);
-
-      console.log('[htmlToPdf] adding styles...');
+      await page.setContent(html, { waitUntil: 'load' });
+      await waitForImages(page);
       await page.addStyleTag({
-        content: `
-          *, *::before, *::after {
-            transition: none !important;
-            animation: none !important;
-            color-adjust: exact !important;
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-          }
-          html, body {
-            background: #ffffff !important;
-          }
-        `,
+        content: BASE_PDF_CSS + `*, *::before, *::after { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }`,
       });
 
-      console.log('[htmlToPdf] generating PDF...');
-      const pdf = await page.pdf({
-        format: options.format || 'A4',
-        landscape: options.landscape || false,
-        scale: options.scale || 1,
-        margin: {
-          top: options.marginTop || '20mm',
-          right: options.marginRight || '10mm',
-          bottom: options.marginBottom || '20mm',
-          left: options.marginLeft || '10mm',
-        },
-        displayHeaderFooter: options.displayHeaderFooter ?? true,
+      const raw = await page.pdf({
+        format, landscape,
+        margin: { top: mTop, right: mRight, bottom: mBottom, left: mLeft },
+        displayHeaderFooter: !!options.displayHeaderFooter,
         headerTemplate: buildHeaderTemplate(headerFooter),
         footerTemplate: buildFooterTemplate(headerFooter),
+        printBackground: true,
       });
-      console.log('[htmlToPdf] PDF generated successfully');
-      return pdf;
+
+      return options.pageBreak ? removeBlankPages(raw) : raw;
     });
 
     const sessionId = req.cookies?.sessionId;

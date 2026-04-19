@@ -1,23 +1,175 @@
 import fs from 'fs';
 import path from 'path';
-import { withBrowser, gotoPage } from '../libs/puppeteerUtils.js';
+import { PDFDocument } from 'pdf-lib';
+import { launchBrowser, createPage, withBrowser, gotoPage } from '../libs/puppeteerUtils.js';
 import { buildHeaderTemplate, buildFooterTemplate } from '../libs/pdftemplates.js';
 import { createFilename, saveHistory, UPLOADS_DIR } from '../libs/fileutils.js';
-import { toUrlPattern, setPreview, getPreviewHtml, saveSelectors, getSavedSelectors, saveHeaderFooter, getSavedHeaderFooter } from '../libs/convertmemory.js';
-import { MOBILE_UA, MOBILE_VP, PAPER_W, PAPER_H, injectPdfPreset, disableAnimationsOnNewDocument, injectPageBreak, removeBlankPages } from '../libs/pdfUtils.js';
+import { toUrlPattern, setPreview, getPreviewHtml, setPageCache, getPageCache, removePageCache, saveSelectors, getSavedSelectors, saveHeaderFooter, getSavedHeaderFooter } from '../libs/convertmemory.js';
+import { MOBILE_H, MM_TO_PX, PAPER_W, PAPER_H, BASE_PDF_CSS, disableAnimationsOnNewDocument, injectPageBreak, injectPdfPreset, removeBlankPages, applyBlockedSelectors, waitForImages } from '../libs/pdfUtils.js';
 
-/* ── Shared ── */
-
-const applyBlockedSelectors = async (page, selectors) => {
-  if (!selectors?.length) return;
-  await page.evaluate(sels => {
-    sels.forEach(sel => document.querySelectorAll(sel).forEach(el =>
-      el.style.setProperty('display', 'none', 'important')));
-  }, selectors);
-  await new Promise(r => setTimeout(r, 500));
-  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-  await new Promise(r => setTimeout(r, 800));
+const MM_TO_PT = 2.8346;
+const PAPER_PT = {
+  A4: { w: 595.28, h: 841.89 },
+  A3: { w: 841.89, h: 1190.55 },
+  Letter: { w: 612, h: 792 },
+  Legal: { w: 612, h: 1008 },
 };
+
+const renderScreenshotPdf = async (pngBuffer, { format, landscape, mTop, mRight, mBottom, mLeft }) => {
+  const paper = PAPER_PT[format] ?? PAPER_PT.A4;
+  const pageW = landscape ? paper.h : paper.w;
+  const pageH = landscape ? paper.w : paper.h;
+  const marginTopPt = parseFloat(mTop) * MM_TO_PT;
+  const marginRightPt = parseFloat(mRight) * MM_TO_PT;
+  const marginBottomPt = parseFloat(mBottom) * MM_TO_PT;
+  const marginLeftPt = parseFloat(mLeft) * MM_TO_PT;
+  const availW = pageW - marginLeftPt - marginRightPt;
+  const availH = pageH - marginTopPt - marginBottomPt;
+
+  const doc = await PDFDocument.create();
+  const img = await doc.embedPng(pngBuffer);
+  const scaledH = img.height * (availW / img.width);
+  const pageCount = Math.max(1, Math.ceil(scaledH / availH));
+  const baseY = pageH - marginTopPt - scaledH;
+
+  for (let i = 0; i < pageCount; i++) {
+    const p = doc.addPage([pageW, pageH]);
+    p.drawImage(img, {
+      x: marginLeftPt,
+      y: baseY + i * availH,
+      width: availW,
+      height: scaledH,
+    });
+  }
+
+  return Buffer.from(await doc.save());
+};
+
+const capturePageHtml = async (page, url, { log = console.log, vpWidth } = {}) => {
+  await page.emulateMediaType('screen');
+  await gotoPage(page, url, { log, fast: true });
+
+  log('[capture] warming lazy assets...');
+  await page.evaluate(async () => {
+    const pick = (el, names) => {
+      for (const n of names) {
+        const v = el.getAttribute(n);
+        if (v && v.trim()) return v.trim();
+      }
+      return '';
+    };
+
+    // Un-lazy common image patterns before scrolling
+    document.querySelectorAll('img').forEach((img) => {
+      try { img.setAttribute('loading', 'eager'); } catch {}
+      const dataSrc = pick(img, ['data-src', 'data-lazy-src', 'data-original', 'data-url', 'data-img']);
+      const dataSrcset = pick(img, ['data-srcset', 'data-lazy-srcset']);
+      if ((!img.getAttribute('src') || img.getAttribute('src') === 'about:blank') && dataSrc) img.setAttribute('src', dataSrc);
+      if ((!img.getAttribute('srcset') || img.getAttribute('srcset') === 'about:blank') && dataSrcset) img.setAttribute('srcset', dataSrcset);
+    });
+
+    // Trigger intersection observers / viewport-dependent lazy loading
+    const maxY = Math.max(
+      document.body?.scrollHeight || 0,
+      document.documentElement?.scrollHeight || 0,
+      window.innerHeight
+    );
+    const step = Math.max(300, Math.floor(window.innerHeight * 0.8));
+    for (let y = 0; y <= maxY; y += step) {
+      window.scrollTo(0, y);
+      await new Promise(r => setTimeout(r, 60));
+    }
+    // Return to top so preview starts from first screen
+    window.scrollTo(0, 0);
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  });
+
+  await Promise.race([
+    page.evaluate(() => Promise.all(
+      [...document.querySelectorAll('img')].map(img =>
+        img.complete ? null : new Promise(r => { img.onload = r; img.onerror = r; })
+      ).filter(Boolean)
+    )),
+    new Promise(r => setTimeout(r, 6_000)),
+  ]);
+
+  log('[capture] absolutifying URLs...');
+  await page.evaluate(baseUrl => {
+    const abs = u => {
+      if (!u || u.startsWith('data:') || u.startsWith('blob:') || u.startsWith('#')) return u;
+      try { return new URL(u, baseUrl).href; } catch { return u; }
+    };
+    const replaceUrls = text => text.replace(/url\(['"]?([^'")]+)['"]?\)/g, (_m, u) => `url('${abs(u)}')`);
+    document.querySelectorAll('base').forEach(b => b.remove());
+    const base = document.createElement('base');
+    base.href = baseUrl;
+    document.head.insertBefore(base, document.head.firstChild);
+    document.querySelectorAll('link[href]').forEach(l => { if (l.href) l.href = abs(l.href); });
+    document.querySelectorAll('img[src]').forEach(img => { img.src = abs(img.src); });
+    document.querySelectorAll('img[srcset], source[srcset]').forEach(el => {
+      el.srcset = el.srcset.split(',').map(p => {
+        const [u, ...rest] = p.trim().split(/\s+/);
+        return [abs(u), ...rest].join(' ');
+      }).join(', ');
+    });
+    document.querySelectorAll('source[src]').forEach(s => { s.src = abs(s.src); });
+    document.querySelectorAll('[style*="background"]').forEach(el => {
+      el.setAttribute('style', replaceUrls(el.getAttribute('style') ?? ''));
+    });
+    document.querySelectorAll('style').forEach(s => { s.textContent = replaceUrls(s.textContent); });
+  }, url);
+
+  await page.evaluate((w) => {
+    let vp = document.querySelector('meta[name="viewport"]');
+    if (!vp) { vp = document.createElement('meta'); vp.setAttribute('name', 'viewport'); document.head.insertBefore(vp, document.head.firstChild); }
+    vp.setAttribute('content', `width=${w}, initial-scale=1`);
+  }, vpWidth);
+
+  log('[capture] inlining fonts...');
+  await page.evaluate(async baseUrl => {
+    const abs = u => {
+      if (!u || u.startsWith('data:') || u.startsWith('blob:')) return u;
+      try { return new URL(u, baseUrl).href; } catch { return u; }
+    };
+    const fontRules = [];
+    for (const sheet of document.styleSheets) {
+      try { for (const rule of sheet.cssRules) if (rule instanceof CSSFontFaceRule) fontRules.push(rule.cssText); } catch {}
+    }
+    for (const link of document.querySelectorAll('link[rel="stylesheet"][href]')) {
+      const href = link.href;
+      if (!href || href.startsWith('data:')) continue;
+      let read = false;
+      for (const sheet of document.styleSheets) { try { if (sheet.href === href && sheet.cssRules) { read = true; break; } } catch {} }
+      if (read) continue;
+      try { const css = await fetch(abs(href)).then(r => r.ok ? r.text() : ''); fontRules.push(...(css.match(/@font-face\s*\{[^}]+\}/gi) || [])); } catch {}
+    }
+    if (!fontRules.length) return;
+    const inlined = [];
+    for (const rule of fontRules) {
+      let css = rule;
+      for (const [full, rawUrl] of rule.matchAll(/url\(['"]?([^'")]+)['"]?\)/g)) {
+        if (rawUrl.startsWith('data:')) continue;
+        try {
+          const resp = await fetch(abs(rawUrl));
+          if (!resp.ok) continue;
+          const blob = await resp.blob();
+          const dataUrl = await new Promise(resolve => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.readAsDataURL(blob); });
+          css = css.replace(full, `url('${dataUrl}')`);
+        } catch {}
+      }
+      inlined.push(css);
+    }
+    if (inlined.length) {
+      const style = document.createElement('style');
+      style.id = 'INLINED_FONTS';
+      style.textContent = inlined.join('\n');
+      document.head.appendChild(style);
+    }
+  }, url);
+
+  return page.content();
+};
+
 
 const setupSSE = (res) => {
   res.setHeader('Content-Type', 'text/event-stream');
@@ -42,138 +194,32 @@ const ensureSessionId = (req, res) => {
   return sid;
 };
 
-/* ── Preview ── */
-
 export const previewWebsite = async (req, res) => {
-  const { url, mobile } = req.body;
+  const { url, viewportWidth } = req.body;
   if (!url) return res.status(400).json({ error: 'URL is required' });
+  if (!viewportWidth || !Number.isFinite(+viewportWidth)) return res.status(400).json({ error: 'viewportWidth is required' });
 
   ensureSessionId(req, res);
   const { send, log } = setupSSE(res);
 
+  const vpW = Math.round(+viewportWidth);
+  let browser;
   try {
-    log(`[preview] ${url}${mobile ? ' (mobile)' : ''}`);
+    log(`[preview] ${url}`);
+    browser = await launchBrowser();
+    const page = await createPage(browser, { viewport: { width: vpW, height: MOBILE_H } });
 
-    const html = await withBrowser(async (_browser, page) => {
-      // Preview always uses mobile viewport (480px)
-      await page.setUserAgent(MOBILE_UA);
-      await page.setViewport({ width: MOBILE_VP, height: 844 });
-      await gotoPage(page, url, { log, fast: true });
-
-      log('[preview] processing HTML...');
-      // Absolutify URLs
-      await page.evaluate(baseUrl => {
-        const abs = u => {
-          if (!u || u.startsWith('data:') || u.startsWith('blob:') || u.startsWith('#')) return u;
-          try { return new URL(u, baseUrl).href; } catch { return u; }
-        };
-        const replaceUrls = text => text.replace(/url\(['"]?([^'")]+)['"]?\)/g, (_m, u) => `url('${abs(u)}')`);
-
-        document.querySelectorAll('base').forEach(b => b.remove());
-        const base = document.createElement('base');
-        base.href = baseUrl;
-        document.head.insertBefore(base, document.head.firstChild);
-
-        document.querySelectorAll('link[href]').forEach(l => { if (l.href) l.href = abs(l.href); });
-        document.querySelectorAll('img[src]').forEach(img => { img.src = abs(img.src); });
-        document.querySelectorAll('img[srcset], source[srcset]').forEach(el => {
-          el.srcset = el.srcset.split(',').map(p => {
-            const [u, ...rest] = p.trim().split(/\s+/);
-            return [abs(u), ...rest].join(' ');
-          }).join(', ');
-        });
-        document.querySelectorAll('source[src]').forEach(s => { s.src = abs(s.src); });
-        document.querySelectorAll('[style*="background"]').forEach(el => {
-          el.setAttribute('style', replaceUrls(el.getAttribute('style') ?? ''));
-        });
-        document.querySelectorAll('style').forEach(s => { s.textContent = replaceUrls(s.textContent); });
-      }, url);
-
-      // Sanitize preview
-      await page.evaluate(() => {
-        document.querySelectorAll('*').forEach(el => {
-          const s = window.getComputedStyle(el);
-          if (s.display === 'none') el.style.setProperty('display', 'none', 'important');
-          else if (s.visibility === 'hidden') el.style.setProperty('visibility', 'hidden', 'important');
-          else if (s.opacity === '0') el.style.setProperty('opacity', '0', 'important');
-          else if (s.overflow === 'hidden' && el.scrollHeight > el.clientHeight && el.clientHeight < 5)
-            el.style.setProperty('display', 'none', 'important');
-        });
-        document.querySelectorAll('script').forEach(s => s.remove());
-        document.querySelectorAll('a[href]').forEach(a => (a.href = 'javascript:void(0)'));
-        document.querySelectorAll('form').forEach(f => f.setAttribute('action', 'javascript:void(0)'));
-      });
-
-      // Blocker styles
-      await page.evaluate(() => {
-        const style = document.createElement('style');
-        style.id = 'BLOCKER_STYLES_INJECTED';
-        style.textContent = `
-          .iframe-hover-highlight { outline: 2px solid #ff0000 !important; outline-offset: 1px !important; cursor: pointer !important; background: rgba(255,0,0,0.2) !important; z-index: 999999 !important; }
-          .iframe-blocked { display: none !important; }
-        `;
-        document.head.appendChild(style);
-      });
-
-      if (mobile) {
-        await page.evaluate(() => {
-          let vp = document.querySelector('meta[name="viewport"]');
-          if (!vp) { vp = document.createElement('meta'); vp.setAttribute('name', 'viewport'); document.head.insertBefore(vp, document.head.firstChild); }
-          vp.setAttribute('content', 'width=480, initial-scale=1');
-        });
-      }
-
-      log('[preview] inlining fonts...');
-      await page.evaluate(async baseUrl => {
-        const abs = u => {
-          if (!u || u.startsWith('data:') || u.startsWith('blob:')) return u;
-          try { return new URL(u, baseUrl).href; } catch { return u; }
-        };
-        const fontRules = [];
-        for (const sheet of document.styleSheets) {
-          try { for (const rule of sheet.cssRules) if (rule instanceof CSSFontFaceRule) fontRules.push(rule.cssText); } catch {}
-        }
-        for (const link of document.querySelectorAll('link[rel="stylesheet"][href]')) {
-          const href = link.href;
-          if (!href || href.startsWith('data:')) continue;
-          let read = false;
-          for (const sheet of document.styleSheets) { try { if (sheet.href === href && sheet.cssRules) { read = true; break; } } catch {} }
-          if (read) continue;
-          try { const css = await fetch(abs(href)).then(r => r.ok ? r.text() : ''); fontRules.push(...(css.match(/@font-face\s*\{[^}]+\}/gi) || [])); } catch {}
-        }
-        if (!fontRules.length) return;
-        const inlined = [];
-        for (const rule of fontRules) {
-          let css = rule;
-          for (const [full, rawUrl] of rule.matchAll(/url\(['"]?([^'")]+)['"]?\)/g)) {
-            if (rawUrl.startsWith('data:')) continue;
-            try {
-              const resp = await fetch(abs(rawUrl));
-              if (!resp.ok) continue;
-              const blob = await resp.blob();
-              const dataUrl = await new Promise(resolve => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.readAsDataURL(blob); });
-              css = css.replace(full, `url('${dataUrl}')`);
-            } catch {}
-          }
-          inlined.push(css);
-        }
-        if (inlined.length) {
-          const style = document.createElement('style');
-          style.id = 'INLINED_FONTS';
-          style.textContent = inlined.join('\n');
-          document.head.appendChild(style);
-        }
-      }, url);
-
-      return page.content();
-    }, mobile ? { viewport: { width: MOBILE_VP, height: 844 } } : {});
-
+    const html = await capturePageHtml(page, url, { log, vpWidth: vpW });
     const previewId = setPreview(html);
+
+    setPageCache(previewId, browser, page, url, vpW);
+
     log(`[preview] cached -> ${previewId}`);
     send('done', { previewId });
     res.end();
   } catch (error) {
     console.error('[preview] error:', error.message);
+    if (browser) browser.close().catch(() => {});
     send('error', { message: error.message });
     res.end();
   }
@@ -185,8 +231,6 @@ export const getPreview = (req, res) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.send(html);
 };
-
-/* ── Suggestions ── */
 
 export const getSuggestedHeaderFooter = (req, res) => {
   const { url } = req.query;
@@ -201,8 +245,6 @@ export const getSuggestedSelectors = (req, res) => {
   if (!sid) return res.json({ selectors: [], pattern: null });
   res.json({ selectors: getSavedSelectors(sid, url), pattern: toUrlPattern(url) });
 };
-
-/* ── URL to PDF ── */
 
 export const urlToPdf = async (req, res) => {
   const { url, options = {}, blockedSelectors = [], headerFooter } = req.body;
@@ -234,14 +276,7 @@ export const urlToPdf = async (req, res) => {
       const paperW = landscape ? (PAPER_H[format] ?? 1123) : (PAPER_W[format] ?? 794);
       const viewportW = Math.max(paperW, 1200);
 
-      if (options.mobile) {
-        await page.setUserAgent(MOBILE_UA);
-        await page.setViewport({ width: MOBILE_VP, height: 844 });
-      } else {
-        await page.setViewport({ width: viewportW, height: 900 });
-      }
-
-      // Use screen media type (same as preview) for consistency
+      await page.setViewport({ width: viewportW, height: 900 });
       await page.emulateMediaType('screen');
       await gotoPage(page, url);
       await applyBlockedSelectors(page, blockedSelectors);
@@ -256,13 +291,11 @@ export const urlToPdf = async (req, res) => {
           bottom: options.marginBottom || '20mm',
           left: options.marginLeft || '10mm',
         },
-        displayHeaderFooter: options.displayHeaderFooter !== false,
+        displayHeaderFooter: !!options.displayHeaderFooter,
         headerTemplate: buildHeaderTemplate(hfConfig),
         footerTemplate: buildFooterTemplate(hfConfig),
       });
       return options.pageBreak ? removeBlankPages(raw) : raw;
-    }, {
-      extraArgs: ['--disable-blink-features=AutomationControlled', '--disable-dev-shm-usage'],
     });
 
     if (sessionId) saveSelectors(sessionId, url, blockedSelectors);
@@ -274,10 +307,212 @@ export const urlToPdf = async (req, res) => {
     }
 
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename=${filename}`);
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.send(pdfBuffer);
   } catch (error) {
     console.error('[urlToPdf] error:', error.message);
+    res.status(500).json({ error: 'Conversion failed', message: error.message });
+  }
+};
+
+export const convertPreview = async (req, res) => {
+  const { previewId, options = {}, blockedSelectors = [], headerFooter } = req.body;
+  if (!previewId) return res.status(400).json({ error: 'previewId is required' });
+
+  const cached = getPageCache(previewId);
+  if (!cached) return res.status(410).json({ error: 'Preview expired, please reload preview' });
+
+  const { page, url: sourceUrl, vpW: originalVpW } = cached;
+  const sessionId = ensureSessionId(req, res);
+  const filename  = options.filename || createFilename(sourceUrl || 'document');
+
+  const format    = options.format    || 'A4';
+  const landscape = options.landscape || false;
+  const mTop      = options.marginTop    || '20mm';
+  const mBottom   = options.marginBottom || '20mm';
+  const mLeft     = options.marginLeft   || '10mm';
+  const mRight    = options.marginRight  || '10mm';
+  
+  // Recalculate printable width based on current options (user might have changed margins)
+  const paperW    = landscape ? (PAPER_H[format] ?? 1123) : (PAPER_W[format] ?? 794);
+  const printableW = Math.round(paperW - parseFloat(mLeft) * MM_TO_PX - parseFloat(mRight) * MM_TO_PX);
+
+  const storedPreviewHtml = getPreviewHtml(previewId);
+  if (!storedPreviewHtml) return res.status(410).json({ error: 'Preview expired, please reload preview' });
+  const renderViewportW = Number.isFinite(+originalVpW) ? Math.round(+originalVpW) : printableW;
+
+  console.log(`[convertPreview] format=${format} landscape=${landscape} originalVpW=${originalVpW} newPrintableW=${printableW}`);
+
+  try {
+    const withTimeout = async (promise, ms, label) => {
+      let timer;
+      try {
+        return await Promise.race([
+          promise,
+          new Promise((_, reject) => {
+            timer = setTimeout(() => reject(new Error(`${label} timeout after ${ms}ms`)), ms);
+          }),
+        ]);
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    };
+
+    const settlePage = async (pdfPage) => {
+      // Let microtasks/layout settle a bit
+      try { await pdfPage.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); } catch {}
+      try { await pdfPage.waitForNetworkIdle({ idleTime: 800, timeout: 8_000 }); } catch {}
+      try {
+        await pdfPage.evaluate(() =>
+          Promise.race([
+            (document.fonts?.ready ?? Promise.resolve()),
+            new Promise(r => setTimeout(r, 2_000)),
+          ])
+        );
+      } catch {}
+      try { await pdfPage.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); } catch {}
+    };
+
+    const renderPageToPdf = async (pdfPage, { minimal = false } = {}) => {
+      await pdfPage.setViewport({ width: renderViewportW, height: MOBILE_H });
+      await pdfPage.emulateMediaType('screen');
+      await pdfPage.addStyleTag({
+        // When we render from iframe snapshot, avoid BASE_PDF_CSS because it can
+        // change layout vs what user sees in the iframe.
+        content: (minimal ? '' : BASE_PDF_CSS) + `
+          *, *::before, *::after {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+        `,
+      });
+
+      if (blockedSelectors.length > 0) {
+        await applyBlockedSelectors(pdfPage, blockedSelectors);
+      }
+
+      if (options.pageBreak) await injectPageBreak(pdfPage);
+
+      await settlePage(pdfPage);
+      return pdfPage.pdf({
+        format, landscape,
+        margin: { top: mTop, right: mRight, bottom: mBottom, left: mLeft },
+        displayHeaderFooter: !!options.displayHeaderFooter,
+        headerTemplate: buildHeaderTemplate(headerFooter),
+        footerTemplate: buildFooterTemplate(headerFooter),
+        printBackground: true,
+        scale: 1,
+        preferCSSPageSize: false,
+      });
+    };
+
+    // Fast path: screenshot from cached preview page and pack to PDF.
+    // This follows preview visual output more closely and avoids page.pdf hangs on heavy sites.
+    let raw;
+    try {
+      console.log('[convertPreview] cached-page screenshot start');
+      await page.setViewport({ width: renderViewportW, height: MOBILE_H });
+      await page.emulateMediaType('screen');
+      if (blockedSelectors.length > 0) await applyBlockedSelectors(page, blockedSelectors);
+      await withTimeout(waitForImages(page, 8_000), 10_000, 'cached-page.waitForImages');
+      const shot = await withTimeout(
+        page.screenshot({ type: 'png', fullPage: true, captureBeyondViewport: true }),
+        35_000,
+        'cached-page.screenshot',
+      );
+      raw = await withTimeout(
+        renderScreenshotPdf(shot, { format, landscape, mTop, mRight, mBottom, mLeft }),
+        15_000,
+        'cached-page.pack-pdf',
+      );
+      console.log('[convertPreview] cached-page screenshot done');
+    } catch (cachedErr) {
+      console.warn('[convertPreview] cached-page screenshot failed, fallback to snapshot:', cachedErr?.message || cachedErr);
+      raw = await withBrowser(async (_browser, pdfPage) => {
+        // Freeze DOM snapshot: don't allow client app scripts to re-hydrate/re-layout.
+        await pdfPage.setJavaScriptEnabled(false);
+
+        const ensuredBaseHtml = (() => {
+          if (!sourceUrl) return storedPreviewHtml;
+          if (/<base\b[^>]*href=/i.test(storedPreviewHtml)) return storedPreviewHtml;
+          return storedPreviewHtml.replace(/<head(\b[^>]*)>/i, (m) => `${m}\n<base href="${sourceUrl}">`);
+        })();
+
+        const sanitizedPreviewHtml = ensuredBaseHtml
+          .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
+          .replace(/<style[^>]*id=(['"])__block_mode_styles\1[^>]*>[\s\S]*?<\/style>/gi, '')
+          .replace(/\siframe-hover-highlight\b/g, '');
+
+        console.log('[convertPreview] setContent start');
+        await withTimeout(
+          pdfPage.setContent(sanitizedPreviewHtml, { waitUntil: 'domcontentloaded', timeout: 20_000 }),
+          25_000,
+          'setContent',
+        );
+        console.log('[convertPreview] setContent done');
+        await pdfPage.evaluate((vpWidth) => {
+          let vp = document.querySelector('meta[name="viewport"]');
+          if (!vp) {
+            vp = document.createElement('meta');
+            vp.setAttribute('name', 'viewport');
+            document.head?.insertBefore(vp, document.head.firstChild);
+          }
+          vp.setAttribute('content', `width=${vpWidth}, initial-scale=1`);
+        }, renderViewportW);
+
+        try {
+          await pdfPage.evaluate(() => {
+            const pick = (el, names) => {
+              for (const n of names) {
+                const v = el.getAttribute(n);
+                if (v && v.trim()) return v.trim();
+              }
+              return '';
+            };
+            document.querySelectorAll('img').forEach((img) => {
+              try { img.setAttribute('loading', 'eager'); } catch {}
+              const dataSrc = pick(img, ['data-src', 'data-lazy-src', 'data-original', 'data-url', 'data-img']);
+              const dataSrcset = pick(img, ['data-srcset', 'data-lazy-srcset']);
+              if ((!img.getAttribute('src') || img.getAttribute('src') === 'about:blank') && dataSrc) img.setAttribute('src', dataSrc);
+              if ((!img.getAttribute('srcset') || img.getAttribute('srcset') === 'about:blank') && dataSrcset) img.setAttribute('srcset', dataSrcset);
+            });
+          });
+        } catch {}
+
+        await withTimeout(waitForImages(pdfPage, 8_000), 10_000, 'waitForImages');
+        console.log('[convertPreview] snapshot screenshot start');
+        const shot = await withTimeout(
+          pdfPage.screenshot({ type: 'png', fullPage: true, captureBeyondViewport: true }),
+          30_000,
+          'snapshot.screenshot',
+        );
+        const out = await withTimeout(
+          renderScreenshotPdf(shot, { format, landscape, mTop, mRight, mBottom, mLeft }),
+          15_000,
+          'snapshot.pack-pdf',
+        );
+        console.log('[convertPreview] snapshot screenshot done');
+        return out;
+      }, { viewport: { width: renderViewportW, height: MOBILE_H } });
+    }
+
+    const pdfBuffer = options.pageBreak ? await removeBlankPages(raw) : raw;
+
+    await removePageCache(previewId);
+    if (sessionId && sourceUrl) saveSelectors(sessionId, sourceUrl, blockedSelectors);
+
+    if (req.user?._id) {
+      const filePath = path.join(UPLOADS_DIR, `${req.user._id}-${Date.now()}.pdf`);
+      await fs.promises.writeFile(filePath, pdfBuffer);
+      await saveHistory(req.user._id, 'url-to-pdf', filename, filePath, sourceUrl);
+    }
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(pdfBuffer);
+  } catch (error) {
+    await removePageCache(previewId).catch(() => {});
+    console.error('[convertPreview] error:', error.message);
     res.status(500).json({ error: 'Conversion failed', message: error.message });
   }
 };

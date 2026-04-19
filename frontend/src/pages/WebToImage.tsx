@@ -24,7 +24,7 @@ const FAQ = [
 const WebToImagePage: React.FC = () => {
   const {
     url, urlError, loading, imageUrl, previewHtml, logs,
-    options, settingsOpen, toast, iframeRef,
+    options, settingsOpen, toast, iframeRef, imageLayout,
     isBlockMode, blockedSelectors,
     handleUrlChange, handleLoadPreview, handleCapture,
     handleDownload, opt, setIsBlockMode, handleUndo, handleReset,
@@ -54,6 +54,7 @@ const WebToImagePage: React.FC = () => {
         logs={logs} isBlockMode={isBlockMode}
         blockedSelectors={blockedSelectors} iframeRef={iframeRef}
         imageFormat={options.format}
+        pdfLayout={imageLayout}
         onToggleBlockMode={() => setIsBlockMode(v => !v)}
         onUndo={handleUndo} onReset={handleReset}
         onDownload={handleDownload}

@@ -1,13 +1,7 @@
 import api from "@/lib/axios";
 
 export const authService = {
-  signUp: async (
-    username: string,
-    password: string,
-    email: string,
-    firstName: string,
-    lastName: string
-  ) => {
+  signUp: async (username: string,password: string,email: string,firstName: string,lastName: string) => {
     const res = await api.post("/auth/signup", { username, password, email, firstName, lastName });
     return res.data;
   },
@@ -19,11 +13,6 @@ export const authService = {
 
   signOut: async () => {
     return api.post("/auth/signout");
-  },
-
-  fetchMe: async () => {
-    const res = await api.get("/auth/me");
-    return res.data.user;
   },
 
   refresh: async () => {
@@ -44,5 +33,10 @@ export const authService = {
   resetPassword: async (token: string, password: string) => {
     const res = await api.post("/auth/reset-password", { token, password });
     return res.data;
+  },
+
+  fetchMe: async () => {
+    const res = await api.get("/auth/me");
+    return res.data.user;
   },
 };

@@ -25,7 +25,7 @@ const ConvertPage: React.FC = () => {
   const {
     url, urlError, loading, pdfPreview, previewHtml, logs,
     options, headerFooter, toast, iframeRef, settingsOpen,
-    isBlockMode, blockedSelectors,
+    isBlockMode, blockedSelectors, pdfLayout,
     handleUrlChange, handleLoadPreview, handleGeneratePdf,
     handleDownloadPdf, opt, setHeaderFooter, handleLogoUpload,
     setIsBlockMode, handleUndo, handleReset, removeSelector, setPdfPreview, setSettingsOpen,
@@ -53,6 +53,7 @@ const ConvertPage: React.FC = () => {
         resultUrl={pdfPreview} resultType="pdf"
         logs={logs} isBlockMode={isBlockMode}
         blockedSelectors={blockedSelectors} iframeRef={iframeRef}
+        pdfLayout={pdfLayout}
         onToggleBlockMode={() => setIsBlockMode(v => !v)}
         onUndo={handleUndo} onReset={handleReset}
         onDownload={handleDownloadPdf}

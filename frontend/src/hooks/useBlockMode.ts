@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react'
 import { isSafeSelector } from '@/lib/security'
 
+// loại bỏ id class
 function isDynamic(v: string) {
   return /\d{4,}|[0-9a-f]{8,}|^\d+$/.test(v)
 }
 
+// tạo css selector
 function generateSelector(el: HTMLElement, doc: Document): string {
   const parts: string[] = []
   let node: HTMLElement | null = el
@@ -49,6 +51,12 @@ export function useBlockMode(
     const setup = () => {
       const doc = iframe.contentDocument
       if (!doc) return
+      if (!doc.getElementById('__block_mode_styles')) {
+        const s = doc.createElement('style')
+        s.id = '__block_mode_styles'
+        s.textContent = `.iframe-hover-highlight{outline:2px solid #f00!important;outline-offset:1px!important;cursor:pointer!important;background:rgba(255,0,0,0.15)!important;z-index:999999!important}.iframe-blocked{display:none!important}`
+        doc.head?.appendChild(s)
+      }
       const onMove = (e: MouseEvent) => {
         if (!isBlockMode) return
         const t = e.target as HTMLElement

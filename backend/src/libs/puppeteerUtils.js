@@ -1,8 +1,12 @@
 import fs from 'fs';
-import puppeteer from 'puppeteer-core';
+import puppeteerExtra from 'puppeteer-extra';
+import StealthPlugin from 'puppeteer-extra-plugin-stealth';
+
+puppeteerExtra.use(StealthPlugin());
+const puppeteer = puppeteerExtra;
 
 const DEFAULT_UA =
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 
 const getExecPath = () => {
   if (process.env.PUPPETEER_EXECUTABLE_PATH) return process.env.PUPPETEER_EXECUTABLE_PATH;
@@ -17,22 +21,18 @@ const getExecPath = () => {
 };
 
 const BLOCKED_HOSTS = [
-  // Google
   'accounts.google.com', 'apis.google.com',
   'www.google-analytics.com', 'analytics.google.com',
   'googletagmanager.com', 'www.googletagservices.com',
   'ssl.google-analytics.com', 'www.recaptcha.net', 'recaptcha.google.com',
   'www.gstatic.com', 'fonts.googleapis.com', 'fonts.gstatic.com',
   'maps.googleapis.com', 'translate.googleapis.com',
-  // Social (blocked/slow in RU)
   'connect.facebook.net', 'www.facebook.com', 'graph.facebook.com',
   'platform.twitter.com', 'syndication.twitter.com', 'abs.twimg.com',
   'platform.instagram.com', 'www.instagram.com',
-  // RU analytics/widgets
   'mc.yandex.ru', 'counter.yadro.ru',
   'top-fwz1.mail.ru', 'top.mail.ru',
   'code.jivosite.com', 'widget.jivosite.com',
-  // Ads & trackers
   'pagead2.googlesyndication.com', 'tpc.googlesyndication.com',
   'doubleclick.net', 'ad.doubleclick.net',
   'cdn.amplitude.com', 'cdn.segment.com',
@@ -46,28 +46,50 @@ const shouldBlock = (url) => {
   } catch { return false; }
 };
 
-export const withBrowser = async (fn, { extraArgs = [], viewport } = {}) => {
+export const launchBrowser = async ({ extraArgs = [] } = {}) => {
   const proxyUrl = process.env.PROXY_URL;
-  const browser = await puppeteer.launch({
-    headless: true,
+  return puppeteer.launch({
+    headless: 'new',
     args: [
       '--no-sandbox', '--disable-setuid-sandbox',
       '--disable-dev-shm-usage', '--disable-gpu',
       '--font-render-hinting=none',
+      '--disable-blink-features=AutomationControlled',
+      '--disable-infobars',
       ...(proxyUrl ? [`--proxy-server=${proxyUrl}`] : []),
       ...extraArgs,
     ],
     executablePath: getExecPath(),
+    ignoreDefaultArgs: ['--enable-automation'],
   });
+};
+
+export const createPage = async (browser, { viewport } = {}) => {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(120_000);
+  page.setDefaultNavigationTimeout(120_000);
+  await page.setUserAgent(DEFAULT_UA);
+  await page.setViewport({ width: viewport?.width ?? 1600, height: viewport?.height ?? 1200 });
+  return page;
+};
+
+export const withBrowser = async (fn, { extraArgs = [], viewport } = {}) => {
+  const browser = await launchBrowser({ extraArgs });
   try {
-    const page = await browser.newPage();
-    page.setDefaultTimeout(120_000);
-    page.setDefaultNavigationTimeout(120_000);
-    await page.setUserAgent(DEFAULT_UA);
-    await page.setViewport({ width: viewport?.width ?? 1600, height: viewport?.height ?? 1200 });
+    const page = await createPage(browser, { viewport });
     return await fn(browser, page);
   } finally {
-    try { await browser.close(); } catch {}
+    try {
+      await Promise.race([
+        browser.close(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('browser.close timeout')), 5_000)),
+      ]);
+    } catch {
+      try {
+        const proc = browser.process?.();
+        if (proc && !proc.killed) proc.kill('SIGKILL');
+      } catch {}
+    }
   }
 };
 
@@ -96,7 +118,6 @@ export const loadPage = async (page, url, { timeout = 60_000, fast = false, log 
   page.on('requestfinished', onDone);
   page.on('requestfailed', onDone);
 
-  // Step 1: Navigate
   try {
     await page.goto(url, { waitUntil: 'networkidle2', timeout: fast ? 15_000 : timeout });
     _log('[load] networkidle2');
@@ -111,7 +132,6 @@ export const loadPage = async (page, url, { timeout = 60_000, fast = false, log 
     }
   }
 
-  // Step 2: Idle callback (skip in fast mode)
   if (!fast) {
     try {
       await page.evaluate(ms => new Promise(r => {
@@ -122,7 +142,6 @@ export const loadPage = async (page, url, { timeout = 60_000, fast = false, log 
     } catch {}
   }
 
-  // Step 3: Scroll page for lazy-loaded content (skip in fast mode)
   if (!fast) {
     _log('[load] scrolling...');
     try {
@@ -141,7 +160,6 @@ export const loadPage = async (page, url, { timeout = 60_000, fast = false, log 
     } catch {}
   }
 
-  // Step 4: Wait for images & fonts
   _log('[load] waiting for resources...');
   try {
     await Promise.race([
@@ -154,7 +172,6 @@ export const loadPage = async (page, url, { timeout = 60_000, fast = false, log 
     ]);
   } catch {}
 
-  // Step 5: RAF settle
   try {
     await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
   } catch {}

@@ -69,10 +69,83 @@ const HtmlToPdfPage: React.FC = () => {
           {pdfPreview ? (
             <iframe src={pdfPreview} className="preview-iframe"/>
           ) : (
-            <UploadHTML
-              mode={mode} htmlContent={htmlContent} fileName={fileName} mediaItems={mediaItems}
-              onContentChange={setHtmlContent} onFileUpload={handleFileUpload}
-            />
+            <div style={{ display: 'flex', gap: '10px', flex: 1, overflow: 'hidden' }}>
+              {/* Editor */}
+              <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
+                <UploadHTML
+                  mode={mode} htmlContent={htmlContent} fileName={fileName} mediaItems={mediaItems}
+                  onContentChange={setHtmlContent} onFileUpload={handleFileUpload}
+                />
+              </div>
+
+              {/* Live Preview - A4 page with margins */}
+              {mode === 'paste' && htmlContent.trim() && (
+                <div style={{
+                  flex: 1,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  borderLeft: '1px solid #E1EBED',
+                  paddingLeft: '10px',
+                  overflow: 'hidden'
+                }}>
+                  <div style={{ fontSize: '12px', color: '#71717A', marginBottom: '8px', fontWeight: '500' }}>
+                    Page Preview (A4 with margins)
+                  </div>
+                  <div style={{
+                    flex: 1,
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    justifyContent: 'center',
+                    backgroundColor: '#f5f5f5',
+                    overflow: 'auto',
+                    borderRadius: '8px',
+                    padding: '10px'
+                  }}>
+                    {/* A4 page: 210mm × 297mm = 595px × 842px at 96dpi */}
+                    <div style={{
+                      width: '595px',
+                      minHeight: '842px',
+                      backgroundColor: '#ffffff',
+                      boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+                      padding: '20mm 10mm',
+                      boxSizing: 'border-box'
+                    }}>
+                      <iframe
+                        srcDoc={`<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    *, *::before, *::after {
+      transition: none !important;
+      animation: none !important;
+      color-adjust: exact !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #ffffff !important;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+  </style>
+</head>
+<body>${htmlContent}</body>
+</html>`}
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          border: 'none',
+                          backgroundColor: '#fff'
+                        }}
+                        sandbox="allow-same-origin"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
           )}
         </div>
       </div>

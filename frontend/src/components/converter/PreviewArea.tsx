@@ -1,5 +1,6 @@
-import React from 'react'
+import React, { useRef, useState, useEffect } from 'react'
 import { Ban, Undo, Download, FileText, Image as ImageIcon, Info } from 'lucide-react'
+import type { PdfLayout } from '@/hooks/useUrlToPdf'
 
 interface Props {
   loading: string | null
@@ -13,6 +14,7 @@ interface Props {
   previewLoadingKey?: string
   downloadLabel?: string
   imageFormat?: string
+  pdfLayout?: PdfLayout
   onToggleBlockMode: () => void
   onUndo: () => void
   onReset: () => void
@@ -49,9 +51,32 @@ const PreviewArea: React.FC<Props> = ({
   loading, previewHtml, resultUrl, resultType, logs,
   isBlockMode, blockedSelectors, iframeRef,
   previewLoadingKey = 'preview',
-  downloadLabel, imageFormat,
+  downloadLabel, imageFormat, pdfLayout,
   onToggleBlockMode, onUndo, onReset, onDownload, onClearResult, onRemoveSelector,
 }) => {
+  const outerRef  = useRef<HTMLDivElement>(null)
+  const [scale, setScale]     = useState(1)
+
+  const paperW = pdfLayout?.paperW ?? 794
+  const mTop   = pdfLayout?.mTop   ?? 76
+  const mBottom = pdfLayout?.mBottom ?? 76
+  const mLeft   = pdfLayout?.mLeft  ?? 38
+  const printableW = pdfLayout?.printableW ?? 718
+
+  // recompute scale whenever the outer container resizes
+  useEffect(() => {
+    const el = outerRef.current
+    if (!el) return
+    const ro = new ResizeObserver(([entry]) => {
+      const available = entry.contentRect.width - 48 // 24px gutter each side
+      setScale(Math.min(1, available / paperW))
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [paperW])
+
+  const pageNaturalH = mTop + (pdfLayout?.paperH || 1123) + mBottom
+
   const hasContent = !!(previewHtml || resultUrl || loading)
   const dl = downloadLabel ?? (resultType === 'pdf' ? 'Download PDF' : `Download ${(imageFormat ?? 'PNG').toUpperCase()}`)
 
@@ -119,14 +144,52 @@ const PreviewArea: React.FC<Props> = ({
           )}
         </div>
       ) : previewHtml ? (
-        <div className="preview-iframe-wrap">
-          {isBlockMode && ( <div className="preview-block-overlay" />)}
-          <iframe ref={iframeRef} srcDoc={previewHtml} sandbox="allow-same-origin" className="preview-iframe"/>
+        <div className="preview-a4-outer" ref={outerRef}>
+          {/* scale-compensating wrapper so scroll height is correct */}
+          <div style={{
+            margin: '24px auto',
+            width: paperW * scale,
+            height: pageNaturalH * scale,
+            flexShrink: 0,
+            overflow: 'hidden',
+          }}>
+            <div
+              className="preview-a4-page"
+              style={{
+                position: 'relative',
+                width: paperW,
+                transformOrigin: 'top left',
+                transform: `scale(${scale})`,
+              }}
+            >
+              {isBlockMode && <div className="preview-block-overlay" />}
+              <div style={{ paddingTop: mTop, paddingBottom: mBottom }}>
+                <iframe
+                  ref={iframeRef}
+                  srcDoc={previewHtml}
+                  sandbox="allow-scripts allow-same-origin"
+                  scrolling="yes"
+                  style={{
+                    display: 'block',
+                    marginLeft: mLeft,
+                    width: printableW,
+                    height: pdfLayout?.paperH || 1123,
+                    border: 'none',
+                    overflow: 'auto',
+                  }}
+                />
+              </div>
+            </div>
+          </div>
         </div>
       ) : resultUrl ? (
         resultType === 'pdf'
-          ? <iframe src={resultUrl} className="preview-iframe"/>
-          : <div><img src={resultUrl} alt="Screenshot" /></div>
+          ? <iframe src={resultUrl} className="preview-iframe" style={{ height: '100%', width: '100%', border: 'none', display: 'block' }} />
+          : (
+            <div className="preview-image-result-wrap">
+              <img src={resultUrl} alt="Screenshot" className="preview-image-result" />
+            </div>
+          )
       ) : (
         resultType === 'pdf' ? <EmptyStatePdf /> : <EmptyStateImage />
       )}

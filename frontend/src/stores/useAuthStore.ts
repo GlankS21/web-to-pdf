@@ -8,13 +8,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   loading: false,
 
-  setAccessToken: (accessToken) => {
-    set({ accessToken });
-  },
+  setAccessToken: (accessToken) => {set({ accessToken });},
 
-  clearState: () => {
-    set({ accessToken: null, user: null, loading: false });
-  },
+  clearState: () => {set({ accessToken: null, user: null, loading: false });},
 
   signUp: async (username, password, email, firstName, lastName) => {
     try {
@@ -70,20 +66,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-  fetchMe: async () => {
-    try {
-      set({ loading: true });
-      const user = await authService.fetchMe();
-      set({ user });
-    } catch (error) {
-      console.error(error);
-      set({ user: null, accessToken: null });
-      toast.error("There was an error retrieving user information. Please try again!");
-    } finally {
-      set({ loading: false });
-    }
-  },
-
   refresh: async () => {
     try {
       set({ loading: true });
@@ -124,6 +106,20 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       console.error(error);
       toast.error("The password reset link is invalid or has expired!");
       return false;
+    } finally {
+      set({ loading: false });
+    }
+  },
+
+  fetchMe: async () => {
+    try {
+      set({ loading: true });
+      const user = await authService.fetchMe();
+      set({ user });
+    } catch (error) {
+      console.error(error);
+      set({ user: null, accessToken: null });
+      toast.error("There was an error retrieving user information. Please try again!");
     } finally {
       set({ loading: false });
     }

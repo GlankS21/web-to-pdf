@@ -1,15 +1,23 @@
 import { useAuthStore } from "@/stores/useAuthStore";
 import axios from "axios";
 
+const resolvedBaseURL =
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.MODE === "development"
+    ? "http://localhost:5001/api"
+    : "https://convert-webpage.fly.dev/api");
+
 const api = axios.create({
-  baseURL:
-    import.meta.env.MODE === "development"
-      ? "http://localhost:5001/api"
-      : "https://convert-webpage.fly.dev/api",
+  baseURL: resolvedBaseURL,
   withCredentials: true,
 });
 
-// gắn access token vào req header
+if (import.meta.env.DEV) {
+  // Helps confirm requests are sent to expected backend.
+  // eslint-disable-next-line no-console
+  console.info("[api] baseURL =", resolvedBaseURL);
+}
+
 api.interceptors.request.use((config) => {
   const { accessToken } = useAuthStore.getState();
 
@@ -20,13 +28,10 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// tự động gọi refresh api khi access token hết hạn
 api.interceptors.response.use(
   (res) => res,
   async (error) => {
     const originalRequest = error.config;
-
-    // những api không cần check
     if (
       originalRequest.url.includes("/auth/signin") ||
       originalRequest.url.includes("/auth/signup") ||
@@ -41,7 +46,7 @@ api.interceptors.response.use(
       originalRequest._retryCount += 1;
 
       try {
-        const res = await api.post("/auth/refresh", { withCredentials: true });
+        const res = await api.post("/auth/refresh");
         const newAccessToken = res.data.accessToken;
 
         useAuthStore.getState().setAccessToken(newAccessToken);

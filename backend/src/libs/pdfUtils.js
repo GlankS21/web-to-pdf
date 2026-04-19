@@ -1,5 +1,65 @@
 import { PDFDocument, PDFRawStream, PDFName, PDFArray, PDFRef } from 'pdf-lib';
 
+const PAPER_PT = {
+  A4:     { w: 595.28,  h: 841.89  },
+  A3:     { w: 841.89,  h: 1190.55 },
+  Letter: { w: 612,     h: 792     },
+  Legal:  { w: 612,     h: 1008    },
+};
+const MM_TO_PT = 2.8346;
+const PT_TO_PX = 96 / 72;
+
+export const calcRawPageSize = ({ format = 'A4', landscape = false, marginTop = '20mm', marginBottom = '20mm', marginLeft = '10mm', marginRight = '10mm' } = {}) => {
+  const paper = PAPER_PT[format] ?? PAPER_PT.A4;
+  const pageW = landscape ? paper.h : paper.w;
+  const pageH = landscape ? paper.w : paper.h;
+
+  const mTop    = parseFloat(marginTop)    * MM_TO_PT;
+  const mBottom = parseFloat(marginBottom) * MM_TO_PT;
+  const mLeft   = parseFloat(marginLeft)   * MM_TO_PT;
+  const mRight  = parseFloat(marginRight)  * MM_TO_PT;
+
+  const availW = pageW - mLeft - mRight;
+  const availH = pageH - mTop - mBottom;
+
+  const srcW_pt = 480 / PT_TO_PX;
+  const srcH_pt = availH * srcW_pt / availW;
+
+  return { w: 480, h: Math.round(srcH_pt * PT_TO_PX) };
+};
+
+export const embedWithMargins = async (sourcePdfBuffer, { format = 'A4', landscape = false, marginTop = '20mm', marginBottom = '20mm', marginLeft = '10mm', marginRight = '10mm' } = {}) => {
+  const paper = PAPER_PT[format] ?? PAPER_PT.A4;
+  const pageW = landscape ? paper.h : paper.w;
+  const pageH = landscape ? paper.w : paper.h;
+
+  const mTop    = parseFloat(marginTop)    * MM_TO_PT;
+  const mBottom = parseFloat(marginBottom) * MM_TO_PT;
+  const mLeft   = parseFloat(marginLeft)   * MM_TO_PT;
+  const mRight  = parseFloat(marginRight)  * MM_TO_PT;
+
+  const availW = pageW - mLeft - mRight;
+  const availH = pageH - mTop - mBottom;
+
+  const sourceDoc = await PDFDocument.load(sourcePdfBuffer, { ignoreEncryption: true });
+  const targetDoc = await PDFDocument.create();
+
+  for (const sourcePage of sourceDoc.getPages()) {
+    const { width: srcW, height: srcH } = sourcePage.getSize();
+    const scale = Math.min(availW / srcW, availH / srcH);
+    const [embedded] = await targetDoc.embedPages([sourcePage]);
+    const newPage = targetDoc.addPage([pageW, pageH]);
+    newPage.drawPage(embedded, {
+      x: mLeft,
+      y: pageH - mTop - srcH * scale,
+      width: srcW * scale,
+      height: srcH * scale,
+    });
+  }
+
+  return Buffer.from(await targetDoc.save());
+};
+
 export const removeBlankPages = async (pdfBuffer) => {
   const doc = await PDFDocument.load(pdfBuffer, { ignoreEncryption: true });
   const pages = doc.getPages();
@@ -36,11 +96,24 @@ export const MOBILE_UA =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
 
 export const MOBILE_VP = 480;
+export const MOBILE_H  = 844;
+export const MM_TO_PX  = 3.7795;
 
 export const PAPER_W = { A4: 794, A3: 1123, Letter: 816, Legal: 816 };
 export const PAPER_H = { A4: 1123, A3: 1587, Letter: 1056, Legal: 1344 };
 
-const BASE_PDF_CSS = `
+export const applyBlockedSelectors = async (page, selectors) => {
+  if (!selectors?.length) return;
+  await page.evaluate(sels => {
+    sels.forEach(sel => document.querySelectorAll(sel).forEach(el =>
+      el.style.setProperty('display', 'none', 'important')));
+  }, selectors);
+  await new Promise(r => setTimeout(r, 500));
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await new Promise(r => setTimeout(r, 800));
+};
+
+export const BASE_PDF_CSS = `
   html, body {
     background: #ffffff !important;
     background-color: #ffffff !important;
@@ -168,7 +241,60 @@ export const injectPdfPreset = async (page) => {
       }
     });
   }, CHROME_PATTERN.source);
+
+  await page.evaluate(() => {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+
+    // Step 1: unfurl full-page scroll containers
+    // Reset elements whose transform pushes them significantly off-screen
+    document.querySelectorAll('*').forEach(el => {
+      const s = window.getComputedStyle(el);
+      if (s.transform === 'none' || s.display === 'none') return;
+      try {
+        const m = new DOMMatrix(s.transform);
+        if (Math.abs(m.m41) > vw * 0.4 || Math.abs(m.m42) > vh * 0.4) {
+          el.style.setProperty('transform', 'none', 'important');
+          el.style.setProperty('visibility', 'visible', 'important');
+          el.style.setProperty('opacity', '1', 'important');
+        }
+      } catch {}
+    });
+
+    // Remove overflow:hidden from containers that wrap full-page sections
+    document.querySelectorAll('*').forEach(el => {
+      const s = window.getComputedStyle(el);
+      if (s.overflow !== 'hidden' && s.overflowY !== 'hidden') return;
+      // If it has children taller than itself (scroll container pattern)
+      if (el.scrollHeight > el.clientHeight * 1.5 && el.clientHeight >= vh * 0.8) {
+        el.style.setProperty('overflow', 'visible', 'important');
+        el.style.setProperty('height', 'auto', 'important');
+      }
+    });
+
+    // Step 2: collapse genuine full-height spacer sections
+    // (skip elements with off-screen children — already handled above)
+    document.querySelectorAll('section, article, div, main, header, footer, aside').forEach(el => {
+      const s = window.getComputedStyle(el);
+      if (s.display === 'none' || s.visibility === 'hidden') return;
+      if (parseFloat(s.height) < vh * 0.75) return;
+      // Skip if children significantly overflow (real content, not a spacer)
+      if (el.scrollHeight > parseFloat(s.height) * 1.2) return;
+      el.style.setProperty('height', 'auto', 'important');
+      el.style.setProperty('min-height', '0', 'important');
+    });
+  });
 };
+
+export const waitForImages = (page, timeoutMs = 10_000) =>
+  Promise.race([
+    page.evaluate(() => Promise.all(
+      [...document.querySelectorAll('img')].map(img =>
+        img.complete ? null : new Promise(r => { img.onload = r; img.onerror = r; })
+      ).filter(Boolean)
+    )),
+    new Promise(r => setTimeout(r, timeoutMs)),
+  ]);
 
 export const disableAnimationsOnNewDocument = async (page) => {
   await page.evaluateOnNewDocument(() => {
@@ -184,26 +310,33 @@ export const disableAnimationsOnNewDocument = async (page) => {
 export const injectPageBreak = async (page) => {
   await page.addStyleTag({
     content: `
-      p, div, section, article, aside, main, blockquote, pre, figure, figcaption, table, ul, ol, dl {
-        page-break-inside: avoid !important;
+      div, section, article, aside, main, header, footer, nav,
+      ul, ol, dl, table, tbody {
+        page-break-inside: auto !important;
+        break-inside: auto !important;
       }
       h1, h2, h3, h4, h5, h6 {
         page-break-after: avoid !important;
+        break-after: avoid !important;
         page-break-inside: avoid !important;
+        break-inside: avoid !important;
       }
-      img, svg, canvas, video {
+      img, svg, canvas, video, figure, picture,
+      tr, thead, caption, blockquote {
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+      }
+      p, li, dd, dt {
+        orphans: 3 !important;
+        widows: 3 !important;
+      }
+      img, svg, canvas, video, iframe, object, embed {
         max-width: 100% !important;
-        max-height: 90vh !important;
-        page-break-inside: auto !important;
+        height: auto !important;
       }
-      main > *, section > *, article > *, .container > *, [class*="content"] > * {
-        max-height: 85vh !important;
-        overflow: visible !important;
-      }
-      main > *:not(p):not(h1):not(h2):not(h3):not(h4):not(h5):not(h6),
-      section > *:not(p):not(h1):not(h2):not(h3):not(h4):not(h5):not(h6),
-      article > *:not(p):not(h1):not(h2):not(h3):not(h4):not(h5):not(h6) {
-        page-break-inside: auto !important;
+      pre, code {
+        white-space: pre-wrap !important;
+        word-wrap: break-word !important;
       }
     `,
   });

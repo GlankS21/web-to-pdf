@@ -1,9 +1,7 @@
 import { useState, useMemo } from 'react'
-import api from '@/lib/axios'
+import { convertService } from '@/services/convertService'
 import { sanitizeFilename, validateHtmlContent } from '@/lib/security'
 import type { HeaderFooterConfig, PdfSettings } from '@/types/convert'
-
-const API = `${import.meta.env.MODE === 'development' ? 'http://localhost:5001/api' : 'https://convert-webpage.fly.dev/api'}/convert`
 
 type MediaItem = { type: 'img'; src: string } | { type: 'svg'; content: string }
 
@@ -16,16 +14,15 @@ export const HTML_PDF_DEFAULT_SETTINGS: PdfSettings = {
 export const HTML_HF_DEFAULT: HeaderFooterConfig = { headerText: '', footerText: '', logoBase64: '', logoMime: '' }
 
 export function useHtmlToPdf() {
-  const [mode, setMode]           = useState<'paste' | 'upload'>('paste')
+  const [mode, setMode]               = useState<'paste' | 'upload'>('paste')
   const [htmlContent, setHtmlContent] = useState('')
-  const [fileName, setFileName]   = useState('')
-  const [loading, setLoading]     = useState(false)
-  const [pdfPreview, setPdfPreview] = useState<string | null>(null)
-  const [toast, setToast]         = useState<{ msg: string; type: 'ok' | 'err' } | null>(null)
-  const [options, setOptions]     = useState<PdfSettings>(HTML_PDF_DEFAULT_SETTINGS)
+  const [fileName, setFileName]       = useState('')
+  const [loading, setLoading]         = useState(false)
+  const [pdfPreview, setPdfPreview]   = useState<string | null>(null)
+  const [toast, setToast]             = useState<{ msg: string; type: 'ok' | 'err' } | null>(null)
+  const [options, setOptions]         = useState<PdfSettings>(HTML_PDF_DEFAULT_SETTINGS)
   const [headerFooter, setHeaderFooter] = useState<HeaderFooterConfig>(HTML_HF_DEFAULT)
   const [settingsOpen, setSettingsOpen] = useState(() => {
-    // Close settings by default on mobile (width < 1200px)
     return typeof window !== 'undefined' ? window.innerWidth >= 1200 : true
   })
 
@@ -80,12 +77,7 @@ export function useHtmlToPdf() {
     setLoading(true)
     try {
       const safeOptions = { ...options, filename: sanitizeFilename(options.filename) }
-      const response = await api.post(
-        `${API}/html-to-pdf`,
-        { html: htmlContent, options: safeOptions, headerFooter },
-        { responseType: 'blob', withCredentials: true }
-      )
-      const blob = new Blob([response.data], { type: 'application/pdf' })
+      const blob = await convertService.convertHtmlToPdf({ html: htmlContent, options: safeOptions, headerFooter })
       setPdfPreview(URL.createObjectURL(blob))
       showToast('PDF generated')
     } catch { showToast('Generation failed', 'err') }

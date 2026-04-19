@@ -2,19 +2,16 @@ import React, { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router'
 import { Clock, Download, AlertCircle } from 'lucide-react'
 import { useAuthStore } from '../stores/useAuthStore'
-import api from '../lib/axios'
+import { historyService } from '../services/historyService'
 import NavBar from '../components/NavBar'
 import type { HistoryItem } from '../types/convert'
-
-const API = import.meta.env.MODE === 'development'
-  ? 'http://localhost:5001/api'
-  : 'https://convert-webpage.fly.dev/api'
 
 const TYPE_LABEL: Record<HistoryItem['type'], string> = {
   'url-to-pdf':   'URL → PDF',
   'html-to-pdf':  'HTML → PDF',
   'url-to-image': 'URL → Image',
 }
+
 const TYPE_CLASS: Record<HistoryItem['type'], string> = {
   'url-to-pdf':   'pdf',
   'html-to-pdf':  'html',
@@ -24,7 +21,6 @@ const TYPE_CLASS: Record<HistoryItem['type'], string> = {
 const IcoHistory = () => <Clock size={18} strokeWidth={1.5} />
 const IcoDownload = () => <Download size={13} strokeWidth={1.5} />
 
-/* ════════════════════════════════════════════════════════════ */
 
 const HistoryPage: React.FC = () => {
   const { user }   = useAuthStore()
@@ -42,8 +38,7 @@ const HistoryPage: React.FC = () => {
   const fetchHistory = async () => {
     setLoading(true); setError(null)
     try {
-      const { data } = await api.get(`${API}/history`, { withCredentials: true })
-      setItems(data)
+      setItems(await historyService.getHistory())
     } catch {
       setError('Failed to load history')
     } finally {
@@ -53,12 +48,7 @@ const HistoryPage: React.FC = () => {
 
   const handleDownload = async (item: HistoryItem) => {
     try {
-      const response = await api.get(`${API}/history/${item._id}/download`, { responseType: 'blob', withCredentials: true })
-      const blob = new Blob([response.data])
-      const a = document.createElement('a')
-      a.href = URL.createObjectURL(blob)
-      a.download = item.filename
-      a.click()
+      await historyService.downloadItem(item._id, item.filename)
     } catch {
       alert('Download failed')
     }
@@ -72,17 +62,12 @@ const HistoryPage: React.FC = () => {
       ' ' + d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false })
   }
 
-  /* ════════════════════════════════════════════════════════════
-     RENDER
-  ════════════════════════════════════════════════════════════ */
   return (
     <div className="hs-page">
       <NavBar />
 
       <div className="hs-wrap">
         <div className="hs-card">
-
-          {/* Card header */}
           <div className="hs-card-hd">
             <div>
               <div style={{ display:'flex', alignItems:'center', gap:10 }}>
@@ -109,7 +94,6 @@ const HistoryPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Error bar */}
           {error && (
             <div className="hs-error-bar">
               <span className="hs-error-msg">⚠ {error}</span>
@@ -117,7 +101,6 @@ const HistoryPage: React.FC = () => {
             </div>
           )}
 
-          {/* Table */}
           <div className="hs-table-wrap">
             {loading ? (
               <div style={{ padding:'8px 0' }}>

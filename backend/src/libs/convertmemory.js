@@ -1,10 +1,6 @@
-// In-Memory Stores 
-
 const previewCache       = new Map();
 const selectorMemory     = new Map();
 const headerFooterMemory = new Map();
-
-// URL Pattern 
 
 export const toUrlPattern = (rawUrl) => {
   const { hostname, pathname } = new URL(rawUrl);
@@ -17,8 +13,6 @@ export const toUrlPattern = (rawUrl) => {
   return hostname + segments.join('/');
 };
 
-// Preview Cache 
-
 export const setPreview = (html, ttlMs = 10 * 60_000) => {
   const previewId = Math.random().toString(36).substring(7);
   previewCache.set(previewId, html);
@@ -28,7 +22,28 @@ export const setPreview = (html, ttlMs = 10 * 60_000) => {
 
 export const getPreviewHtml = (previewId) => previewCache.get(previewId) ?? null;
 
-// Selector Memory 
+const pageCache = new Map();
+const PAGE_TTL  = 15 * 60_000;
+
+export const setPageCache = (previewId, browser, page, url, vpW) => {
+  const existing = pageCache.get(previewId);
+  if (existing) { clearTimeout(existing.timer); existing.browser.close().catch(() => {}); }
+  const timer = setTimeout(() => {
+    const entry = pageCache.get(previewId);
+    if (entry) { entry.browser.close().catch(() => {}); pageCache.delete(previewId); }
+  }, PAGE_TTL);
+  pageCache.set(previewId, { browser, page, url, vpW, timer });
+};
+
+export const getPageCache = (previewId) => pageCache.get(previewId) ?? null;
+
+export const removePageCache = async (previewId) => {
+  const entry = pageCache.get(previewId);
+  if (!entry) return;
+  clearTimeout(entry.timer);
+  try { await entry.browser.close(); } catch {}
+  pageCache.delete(previewId);
+};
 
 export const saveSelectors = (sessionId, url, selectors) => {
   if (!sessionId || !selectors?.length) return;
@@ -44,8 +59,6 @@ export const getSavedSelectors = (sessionId, url) => {
   const pattern = toUrlPattern(url);
   return selectorMemory.get(sessionId)?.get(pattern) ?? [];
 };
-
-// Header/Footer Memory
 
 export const saveHeaderFooter = (sessionId, url, config) => {
   if (!sessionId) return;

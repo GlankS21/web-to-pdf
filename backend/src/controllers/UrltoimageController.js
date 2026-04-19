@@ -2,12 +2,13 @@ import fs from 'fs';
 import path from 'path';
 import { withBrowser, gotoPage } from '../libs/puppeteerUtils.js';
 import { saveHistory, UPLOADS_DIR } from '../libs/fileutils.js';
-import { MOBILE_UA, MOBILE_VP, injectPdfStyles, disableAnimationsOnNewDocument } from '../libs/pdfUtils.js';
+import { MOBILE_UA, MOBILE_VP, disableAnimationsOnNewDocument } from '../libs/pdfUtils.js';
+import { getPageCache } from '../libs/convertmemory.js';
 
 const MIME = { png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp' };
 
 export const urlToImage = async (req, res) => {
-  const { url, html, options = {}, blockedSelectors = [] } = req.body;
+  const { url, html, previewId, options = {}, blockedSelectors = [] } = req.body;
   if (!url && !html) return res.status(400).json({ message: 'url or html is required' });
 
   const format   = options.format   || 'png';
@@ -21,7 +22,33 @@ export const urlToImage = async (req, res) => {
     const hostname = html ? 'html-export' : new URL(url).hostname.replace(/^www\./, '').split('.')[0];
     const filename = options.filename || `${hostname}-${Date.now()}.${format}`;
 
-    const imageBuffer = await withBrowser(async (_browser, page) => {
+    const screenshotFromPage = async (page) => {
+      if (blockedSelectors.length > 0) {
+        await page.evaluate((selectors) => {
+          selectors.forEach((sel) => {
+            document.querySelectorAll(sel).forEach((el) =>
+              el.style.setProperty('display', 'none', 'important'));
+          });
+        }, blockedSelectors);
+        await new Promise((r) => setTimeout(r, 300));
+      }
+      return page.screenshot({
+        type: format,
+        fullPage,
+        ...(format !== 'png' ? { quality } : {}),
+      });
+    };
+
+    // Fast path: capture from cached preview page (already loaded), avoid navigating again.
+    const cached = previewId ? getPageCache(previewId) : null;
+    const imageBuffer = cached?.page
+      ? await (async () => {
+          const page = cached.page;
+          await page.setViewport({ width, height });
+          await page.emulateMediaType('screen');
+          return screenshotFromPage(page);
+        })()
+      : await withBrowser(async (_browser, page) => {
       if (mobile) await page.setUserAgent(MOBILE_UA);
 
       if (html) {
@@ -36,23 +63,7 @@ export const urlToImage = async (req, res) => {
         await gotoPage(page, url);
       }
 
-      if (blockedSelectors.length > 0) {
-        await page.evaluate((selectors) => {
-          selectors.forEach((sel) => {
-            document.querySelectorAll(sel).forEach((el) =>
-              el.style.setProperty('display', 'none', 'important'));
-          });
-        }, blockedSelectors);
-        await new Promise((r) => setTimeout(r, 300));
-      }
-
-      if (!html) await injectPdfStyles(page);
-
-      return page.screenshot({
-        type: format,
-        fullPage,
-        ...(format !== 'png' ? { quality } : {}),
-      });
+      return screenshotFromPage(page);
     }, { viewport: { width, height } });
 
     if (req.user?._id) {
