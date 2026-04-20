@@ -40,6 +40,7 @@ function generateSelector(el: HTMLElement, doc: Document): string {
 export function useBlockMode(
   iframeRef: React.RefObject<HTMLIFrameElement | null>,
   previewHtml: string | null,
+  bindKey?: string,
 ) {
   const [isBlockMode, setIsBlockMode]       = useState(false)
   const [blockedSelectors, setBlockedSelectors] = useState<string[]>([])
@@ -78,9 +79,20 @@ export function useBlockMode(
         doc.removeEventListener('click', onClick, true)
       }
     }
-    if (iframe.contentDocument?.readyState === 'complete') return setup()
-    iframe.onload = setup
-  }, [previewHtml, isBlockMode])
+    let teardown: (() => void) | undefined
+    const onLoad = () => {
+      teardown?.()
+      teardown = setup() || undefined
+    }
+
+    iframe.addEventListener('load', onLoad)
+    if (iframe.contentDocument?.readyState === 'complete') onLoad()
+
+    return () => {
+      iframe.removeEventListener('load', onLoad)
+      teardown?.()
+    }
+  }, [previewHtml, isBlockMode, bindKey])
 
   // sync blocked selectors into iframe DOM
   useEffect(() => {
@@ -108,7 +120,7 @@ export function useBlockMode(
     const timer = setTimeout(apply, 100)
     iframe.addEventListener('load', apply, { once: true })
     return () => { clearTimeout(timer); iframe.removeEventListener('load', apply) }
-  }, [blockedSelectors, previewHtml])
+  }, [blockedSelectors, previewHtml, bindKey])
 
   const unblockElements = (doc: Document, sel: string) => {
     try {

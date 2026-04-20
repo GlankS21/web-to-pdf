@@ -65,14 +65,14 @@ const PreviewArea: React.FC<Props> = ({
   const mLeft   = pdfLayout?.mLeft  ?? 38
   const printableW = pdfLayout?.printableW ?? 718
   const paperH = pdfLayout?.paperH ?? 1123
+  const printableH = Math.max(1, paperH - mTop - mBottom)
   const frameKey = `${previewHtml ? '1' : '0'}-${paperW}-${paperH}-${printableW}`
   const frameMetric = frameMetrics[frameKey]
   const iframeContentW = frameMetric?.w ?? printableW
-  const iframeContentH = frameMetric?.h ?? paperH
   const sideGutter = 12
   const scale = containerW > 0 ? Math.min(1, (containerW - sideGutter * 2) / paperW) : 1
   const iframeFitScale = iframeContentW > 0 ? Math.min(1, printableW / iframeContentW) : 1
-  const iframeScaledH = Math.max(1, iframeContentH * iframeFitScale)
+  const iframeViewportH = Math.max(1, printableH / iframeFitScale)
   
   const handleIframeLoad = () => {
     try {
@@ -90,11 +90,12 @@ const PreviewArea: React.FC<Props> = ({
       }
 
       const syncSize = () => {
+        // Use iframe viewport width to avoid shrinking caused by off-canvas elements
         const w = Math.max(
-          doc.documentElement.scrollWidth || 0,
+          iframeRef.current?.contentWindow?.innerWidth || 0,
           doc.documentElement.clientWidth || 0,
-          doc.body?.scrollWidth || 0,
           doc.body?.clientWidth || 0,
+          printableW,
         )
         const h = Math.max(
           doc.documentElement.scrollHeight || 0,
@@ -129,7 +130,7 @@ const PreviewArea: React.FC<Props> = ({
     return () => ro.disconnect()
   }, [])
 
-  const pageNaturalH = mTop + iframeScaledH + mBottom
+  const pageNaturalH = paperH
 
   const hasContent = !!(previewHtml || resultUrl || loading)
   const dl = downloadLabel ?? (resultType === 'pdf' ? 'Download PDF' : `Download ${(imageFormat ?? 'PNG').toUpperCase()}`)
@@ -223,7 +224,7 @@ const PreviewArea: React.FC<Props> = ({
                   style={{
                     marginLeft: mLeft,
                     width: printableW,
-                    height: iframeScaledH,
+                    height: printableH,
                     overflow: 'hidden',
                   }}
                 >
@@ -232,14 +233,14 @@ const PreviewArea: React.FC<Props> = ({
                   ref={iframeRef}
                   srcDoc={previewHtml}
                   sandbox="allow-scripts allow-same-origin"
-                  scrolling="no"
+                  scrolling="yes"
                   onLoad={handleIframeLoad}
                   style={{
                     display: 'block',
                     width: iframeContentW,
-                    height: iframeContentH,
+                    height: iframeViewportH,
                     border: 'none',
-                    overflow: 'hidden',
+                    overflow: 'auto',
                     transform: `scale(${iframeFitScale})`,
                     transformOrigin: 'top left',
                   }}

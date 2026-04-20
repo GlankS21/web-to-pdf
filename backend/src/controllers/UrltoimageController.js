@@ -3,50 +3,9 @@ import path from 'path';
 import { withBrowser, gotoPage } from '../libs/puppeteerUtils.js';
 import { saveHistory, UPLOADS_DIR } from '../libs/fileutils.js';
 import { MOBILE_UA, MOBILE_VP, disableAnimationsOnNewDocument } from '../libs/pdfUtils.js';
-import { getPageCache, getPreviewHtml } from '../libs/convertmemory.js';
+import { getPageCache } from '../libs/convertmemory.js';
 
 const MIME = { png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp' };
-
-const sanitizeSnapshotHtml = (raw = '') =>
-  raw
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
-    .replace(/\son\w+\s*=\s*["'][^"']*["']/gi, '');
-
-const hideDynamicOverlays = async (page) => {
-  await page.evaluate(() => {
-    const hide = (el) => {
-      if (!el || !el.style) return;
-      el.style.setProperty('display', 'none', 'important');
-      el.style.setProperty('visibility', 'hidden', 'important');
-      el.style.setProperty('opacity', '0', 'important');
-      el.setAttribute('aria-hidden', 'true');
-    };
-
-    const adLike = /(ad|ads|banner|popup|modal|promo|subscribe|cookie|consent|chat|intercom|widget)/i;
-
-    document.querySelectorAll('dialog,[role="dialog"],[aria-modal="true"]').forEach(hide);
-
-    document.querySelectorAll('iframe').forEach((el) => {
-      const token = [el.id || '', el.className || '', el.getAttribute('title') || '', el.getAttribute('src') || ''].join(' ');
-      if (adLike.test(token)) hide(el);
-    });
-
-    document.querySelectorAll('*').forEach((el) => {
-      const s = window.getComputedStyle(el);
-      if (s.display === 'none' || s.visibility === 'hidden') return;
-      if (s.position !== 'fixed' && s.position !== 'sticky') return;
-
-      const rect = el.getBoundingClientRect();
-      const coversLargeArea = rect.width >= window.innerWidth * 0.45 && rect.height >= window.innerHeight * 0.2;
-      const highZ = (parseInt(s.zIndex, 10) || 0) >= 1000;
-      const token = [el.tagName.toLowerCase(), el.id || '', typeof el.className === 'string' ? el.className : '', el.getAttribute('aria-label') || ''].join(' ');
-
-      if (coversLargeArea || highZ || adLike.test(token)) hide(el);
-    });
-  });
-
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-};
 
 export const urlToImage = async (req, res) => {
   const { url, html, previewId, options = {}, blockedSelectors = [] } = req.body;
@@ -64,8 +23,6 @@ export const urlToImage = async (req, res) => {
     const filename = options.filename || `${hostname}-${Date.now()}.${format}`;
 
     const screenshotFromPage = async (page) => {
-      await hideDynamicOverlays(page);
-
       if (blockedSelectors.length > 0) {
         await page.evaluate((selectors) => {
           selectors.forEach((sel) => {
@@ -82,24 +39,12 @@ export const urlToImage = async (req, res) => {
       });
     };
 
-    const previewSnapshot = !html && previewId ? getPreviewHtml(previewId) : null;
-    const htmlSnapshot = html || previewSnapshot;
-
-    // Prefer static HTML snapshot for deterministic screenshot (avoids late popups/ads from live JS).
+    // Fast path: capture from cached preview page (already loaded), avoid navigating again.
     const cached = previewId ? getPageCache(previewId) : null;
-    const imageBuffer = htmlSnapshot
-      ? await (async () => {
-          const safeHtml = sanitizeSnapshotHtml(htmlSnapshot);
-          return withBrowser(async (_browser, page) => {
-            await page.setViewport({ width, height });
-            await page.emulateMediaType('screen');
-            await page.setContent(safeHtml, { waitUntil: 'domcontentloaded', timeout: 60_000 });
-            return screenshotFromPage(page);
-          }, { viewport: { width, height } });
-        })()
-      : cached?.page
+    const imageBuffer = cached?.page
       ? await (async () => {
           const page = cached.page;
+          await page.setJavaScriptEnabled(false);
           await page.setViewport({ width, height });
           await page.emulateMediaType('screen');
           return screenshotFromPage(page);

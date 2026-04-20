@@ -51,7 +51,8 @@ export function useUrlToPdf() {
   })
 
   const iframeRef = useRef<HTMLIFrameElement>(null)
-  const blockMode = useBlockMode(iframeRef, previewHtml)
+  const layoutBindKey = `${options.format}|${options.landscape ? 'L' : 'P'}|${options.marginTop}|${options.marginRight}|${options.marginBottom}|${options.marginLeft}`
+  const blockMode = useBlockMode(iframeRef, previewHtml, layoutBindKey)
 
   const showToast = (msg: string, type: 'ok' | 'err' = 'ok') => {
     setToast({ msg, type })
@@ -149,9 +150,13 @@ export function useUrlToPdf() {
         setPreviewViewportW(layout.printableW)
       }
 
+      const iframeDoc = iframeRef.current?.contentDocument
+      const livePreviewHtml = iframeDoc?.documentElement?.outerHTML || undefined
+
       const blob = await convertService.convertPreview({
         previewId: activePreviewId ?? undefined,
         url: safeUrl,
+        previewHtml: livePreviewHtml,
         options: safeOpts,
         blockedSelectors: blockMode.blockedSelectors,
         headerFooter,

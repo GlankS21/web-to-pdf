@@ -363,7 +363,7 @@ export const urlToPdf = async (req, res) => {
 };
 
 export const convertPreview = async (req, res) => {
-  const { previewId, options = {}, blockedSelectors = [], headerFooter } = req.body;
+  const { previewId, previewHtml, options = {}, blockedSelectors = [], headerFooter } = req.body;
   if (!previewId) return res.status(400).json({ error: 'previewId is required' });
 
   const cached = getPageCache(previewId);
@@ -384,7 +384,7 @@ export const convertPreview = async (req, res) => {
   const paperW    = landscape ? (PAPER_H[format] ?? 1123) : (PAPER_W[format] ?? 794);
   const printableW = Math.round(paperW - parseFloat(mLeft) * MM_TO_PX - parseFloat(mRight) * MM_TO_PX);
 
-  const storedPreviewHtml = getPreviewHtml(previewId);
+  const storedPreviewHtml = previewHtml || getPreviewHtml(previewId);
   if (!storedPreviewHtml) return res.status(410).json({ error: 'Preview expired, please reload preview' });
   const renderViewportW = Number.isFinite(+originalVpW) ? Math.round(+originalVpW) : printableW;
 
@@ -455,46 +455,7 @@ export const convertPreview = async (req, res) => {
 
     let raw;
     try {
-      console.log('[convertPreview] cached-page screenshot start');
-      await page.setOfflineMode(true).catch(() => {});
-      await page.setViewport({ width: renderViewportW, height: MOBILE_H });
-      await page.emulateMediaType('screen');
-      await page.addStyleTag({ content: BASE_PDF_CSS }).catch(() => {});
-      if (blockedSelectors.length > 0) await applyBlockedSelectors(page, blockedSelectors);
-
-      if (options.displayHeaderFooter) {
-        console.log('[convertPreview] using page.pdf() for header/footer support');
-        if (options.pageBreak) await injectPageBreak(page);
-        await settlePage(page);
-        raw = await withTimeout(
-          page.pdf({
-            format, landscape,
-            margin: { top: mTop, right: mRight, bottom: mBottom, left: mLeft },
-            displayHeaderFooter: true,
-            headerTemplate: buildHeaderTemplate(headerFooter),
-            footerTemplate: buildFooterTemplate(headerFooter),
-            printBackground: true,
-            scale: 1,
-            preferCSSPageSize: false,
-          }),
-          35_000,
-          'cached-page.pdf',
-        );
-      } else {
-        const shot = await withTimeout(
-          page.screenshot({ type: 'png', fullPage: true, captureBeyondViewport: true }),
-          30_000,
-          'cached-page.screenshot',
-        );
-        raw = await withTimeout(
-          renderScreenshotPdf(shot, { format, landscape, mTop, mRight, mBottom, mLeft }),
-          15_000,
-          'cached-page.pack-pdf',
-        );
-      }
-      console.log('[convertPreview] cached-page done');
-    } catch (cachedErr) {
-      console.warn('[convertPreview] cached-page screenshot failed, fallback to snapshot:', cachedErr?.message || cachedErr);
+      console.log('[convertPreview] snapshot render start');
       raw = await withBrowser(async (_browser, pdfPage) => {
         await pdfPage.setJavaScriptEnabled(false);
 
@@ -547,6 +508,11 @@ export const convertPreview = async (req, res) => {
 
         await pdfPage.addStyleTag({ content: BASE_PDF_CSS }).catch(() => {});
         await withTimeout(waitForImages(pdfPage, 8_000), 10_000, 'waitForImages');
+        if (options.displayHeaderFooter) {
+          console.log('[convertPreview] snapshot pdf start');
+          return withTimeout(renderPageToPdf(pdfPage), 35_000, 'snapshot.pdf');
+        }
+
         console.log('[convertPreview] snapshot screenshot start');
         const shot = await withTimeout(
           pdfPage.screenshot({ type: 'png', fullPage: true, captureBeyondViewport: true }),
@@ -561,6 +527,47 @@ export const convertPreview = async (req, res) => {
         console.log('[convertPreview] snapshot screenshot done');
         return out;
       }, { viewport: { width: renderViewportW, height: MOBILE_H } });
+      console.log('[convertPreview] snapshot render done');
+    } catch (snapshotErr) {
+      console.warn('[convertPreview] snapshot render failed, fallback to cached page:', snapshotErr?.message || snapshotErr);
+      console.log('[convertPreview] cached-page screenshot start');
+      await page.setOfflineMode(true).catch(() => {});
+      await page.setViewport({ width: renderViewportW, height: MOBILE_H });
+      await page.emulateMediaType('screen');
+      await page.addStyleTag({ content: BASE_PDF_CSS }).catch(() => {});
+      if (blockedSelectors.length > 0) await applyBlockedSelectors(page, blockedSelectors);
+
+      if (options.displayHeaderFooter) {
+        console.log('[convertPreview] using page.pdf() for header/footer support');
+        if (options.pageBreak) await injectPageBreak(page);
+        await settlePage(page);
+        raw = await withTimeout(
+          page.pdf({
+            format, landscape,
+            margin: { top: mTop, right: mRight, bottom: mBottom, left: mLeft },
+            displayHeaderFooter: true,
+            headerTemplate: buildHeaderTemplate(headerFooter),
+            footerTemplate: buildFooterTemplate(headerFooter),
+            printBackground: true,
+            scale: 1,
+            preferCSSPageSize: false,
+          }),
+          35_000,
+          'cached-page.pdf',
+        );
+      } else {
+        const shot = await withTimeout(
+          page.screenshot({ type: 'png', fullPage: true, captureBeyondViewport: true }),
+          30_000,
+          'cached-page.screenshot',
+        );
+        raw = await withTimeout(
+          renderScreenshotPdf(shot, { format, landscape, mTop, mRight, mBottom, mLeft }),
+          15_000,
+          'cached-page.pack-pdf',
+        );
+      }
+      console.log('[convertPreview] cached-page done');
     }
 
     const pdfBuffer = options.pageBreak ? await removeBlankPages(raw) : raw;
