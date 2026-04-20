@@ -7,6 +7,7 @@
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
     "build": "echo using system chromium",
+    "deploy:fly": "fly deploy --config fly.toml --remote-only",
     "migrate:remove-user-fields": "node src/migrations/removeUserFields.js"
   },
   "engines": {

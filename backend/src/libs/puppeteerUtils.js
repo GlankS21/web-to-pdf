@@ -26,8 +26,6 @@ const BLOCKED_HOSTS = [
   'googletagmanager.com', 'www.googletagservices.com',
   'ssl.google-analytics.com', 'www.recaptcha.net', 'recaptcha.google.com',
   'www.gstatic.com',
-  // NOTE: fonts.googleapis.com and fonts.gstatic.com are intentionally NOT blocked
-  // so that web fonts load correctly and can be inlined for PDF/screenshot output.
   'maps.googleapis.com', 'translate.googleapis.com',
   'connect.facebook.net', 'www.facebook.com', 'graph.facebook.com',
   'platform.twitter.com', 'syndication.twitter.com', 'abs.twimg.com',
