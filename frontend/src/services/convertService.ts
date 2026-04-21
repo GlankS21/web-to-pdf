@@ -14,7 +14,7 @@ export const convertService = {
 
   async streamPreview(url: string, viewportWidth: number, onLog: (msg: string) => void): Promise<string> {
     const controller = new AbortController()
-    const timeoutId = setTimeout(() => controller.abort(), 60_000)
+    const timeoutId = setTimeout(() => controller.abort(), 120_000)
     const response = await fetch(`${api.defaults.baseURL}/convert/preview`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -43,7 +43,7 @@ export const convertService = {
       }
       return previewId
     } catch (e: any) {
-      if (e?.name === 'AbortError') throw new Error('Preview timeout after 60s')
+      if (e?.name === 'AbortError') throw new Error('Preview timeout after 120s')
       throw e
     } finally {
       clearTimeout(timeoutId)

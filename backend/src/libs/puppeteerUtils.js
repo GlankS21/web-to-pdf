@@ -119,12 +119,12 @@ export const loadPage = async (page, url, { timeout = 60_000, fast = false, log 
   page.on('requestfailed', onDone);
 
   try {
-    await page.goto(url, { waitUntil: fast ? 'load' : 'networkidle2', timeout: fast ? 12_000 : timeout });
+    await page.goto(url, { waitUntil: fast ? 'load' : 'networkidle2', timeout: fast ? 25_000 : timeout });
     _log(fast ? '[load] load' : '[load] networkidle2');
   } catch {
     _log('[load] timeout, fallback to domcontentloaded');
     try {
-      await page.goto(url, { waitUntil: 'domcontentloaded', timeout: fast ? 8_000 : timeout });
+      await page.goto(url, { waitUntil: 'domcontentloaded', timeout: fast ? 20_000 : timeout });
       _log('[load] domcontentloaded');
     } catch (e) {
       _log('[load] navigation failed: ' + e.message);

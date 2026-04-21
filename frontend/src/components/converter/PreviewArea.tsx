@@ -58,6 +58,7 @@ const PreviewArea: React.FC<Props> = ({
   const outerRef  = useRef<HTMLDivElement>(null)
   const [containerW, setContainerW] = useState(0)
   const [frameMetrics, setFrameMetrics] = useState<Record<string, { w: number; h: number }>>({})
+  const [imageZoom, setImageZoom] = useState(1)
 
   const paperW = pdfLayout?.paperW ?? 794
   const mTop   = pdfLayout?.mTop   ?? 76
@@ -153,6 +154,19 @@ const PreviewArea: React.FC<Props> = ({
           )}
           {resultUrl && (
             <>
+              {resultType === 'image' && (
+                <>
+                  <button className="btn-tertiary" onClick={() => setImageZoom(z => Math.max(0.25, +(z - 0.1).toFixed(2)))}>
+                    -
+                  </button>
+                  <button className="btn-tertiary" onClick={() => setImageZoom(1)}>
+                    {Math.round(imageZoom * 100)}%
+                  </button>
+                  <button className="btn-tertiary" onClick={() => setImageZoom(z => Math.min(4, +(z + 0.1).toFixed(2)))}>
+                    +
+                  </button>
+                </>
+              )}
               <button className="btn-primary" style={{ padding: '6px 14px' }} onClick={onDownload}>
                 <Download size={14} strokeWidth={1.5} /> {dl}
               </button>
@@ -255,7 +269,14 @@ const PreviewArea: React.FC<Props> = ({
           ? <iframe src={resultUrl} className="preview-iframe" style={{ height: '100%', width: '100%', border: 'none', display: 'block' }} />
           : (
             <div className="preview-image-result-wrap">
-              <img src={resultUrl} alt="Screenshot" className="preview-image-result" />
+              <div className="preview-image-result-stage">
+                <img
+                  src={resultUrl}
+                  alt="Screenshot"
+                  className="preview-image-result"
+                  style={{ width: `${Math.max(20, imageZoom * 100)}%` }}
+                />
+              </div>
             </div>
           )
       ) : (

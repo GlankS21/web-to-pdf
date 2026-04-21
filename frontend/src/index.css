@@ -559,19 +559,31 @@ input, select, textarea { font-family: inherit; }
 .preview-image-result-wrap {
   height: 100%;
   width: 100%;
+  overflow: auto;
+  padding: 12px;
+  box-sizing: border-box;
+  background: #f4f6f9;
+}
+
+.preview-image-result-stage {
+  min-width: 100%;
+  min-height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: auto;
-  padding: 12px;
+  padding: 8px;
   box-sizing: border-box;
 }
 
 .preview-image-result {
-  max-width: 100%;
-  max-height: 100%;
+  max-width: none;
+  max-height: none;
+  height: auto;
   object-fit: contain;
   display: block;
+  border-radius: 8px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+  transition: width 120ms ease;
 }
 
 .html-iframe{

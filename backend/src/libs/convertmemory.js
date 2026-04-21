@@ -2,6 +2,11 @@ const previewCache       = new Map();
 const selectorMemory     = new Map();
 const headerFooterMemory = new Map();
 
+const domainKey = (rawUrl) => {
+  const { hostname } = new URL(rawUrl);
+  return `${hostname}/*`;
+};
+
 export const toUrlPattern = (rawUrl) => {
   const { hostname, pathname } = new URL(rawUrl);
   const segments = pathname.replace(/\/$/, '').split('/');
@@ -49,15 +54,29 @@ export const saveSelectors = (sessionId, url, selectors) => {
   if (!sessionId || !selectors?.length) return;
 
   const pattern = toUrlPattern(url);
+  const hostPattern = domainKey(url);
   if (!selectorMemory.has(sessionId)) selectorMemory.set(sessionId, new Map());
-  selectorMemory.get(sessionId).set(pattern, [...selectors]);
+  const store = selectorMemory.get(sessionId);
+
+  // Keep both URL-pattern and domain-level selector memory.
+  store.set(pattern, [...selectors]);
+
+  const existingHostSelectors = store.get(hostPattern) ?? [];
+  store.set(hostPattern, [...new Set([...existingHostSelectors, ...selectors])]);
 
   console.log(`Saved ${selectors.length} selectors for [${sessionId}] → ${pattern}`);
 };
 
 export const getSavedSelectors = (sessionId, url) => {
   const pattern = toUrlPattern(url);
-  return selectorMemory.get(sessionId)?.get(pattern) ?? [];
+  const hostPattern = domainKey(url);
+  const store = selectorMemory.get(sessionId);
+  if (!store) return [];
+
+  const exact = store.get(pattern) ?? [];
+  if (exact.length) return exact;
+
+  return store.get(hostPattern) ?? [];
 };
 
 export const saveHeaderFooter = (sessionId, url, config) => {

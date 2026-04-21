@@ -1,6 +1,6 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
 import { convertService } from '@/services/convertService'
-import { validateUrl, sanitizeFilename } from '@/lib/security'
+import { validateUrl, sanitizeFilename, isSafeSelector } from '@/lib/security'
 import { useBlockMode } from './useBlockMode'
 import type { ImageSettings } from '@/types/convert'
 
@@ -16,6 +16,7 @@ export function useUrlToImage() {
   const [imageBlob, setImageBlob]     = useState<Blob | null>(null)
   const [previewHtml, setPreviewHtml] = useState<string | null>(null)
   const [previewId, setPreviewId]     = useState<string | null>(null)
+  const [suggestedSelectors, setSuggestedSelectors] = useState<string[]>([])
   const [toast, setToast]             = useState<{ msg: string; type: 'ok' | 'err' } | null>(null)
   const [logs, setLogs]               = useState<string[]>([])
   const [options, setOptions]         = useState<ImageSettings>(IMAGE_DEFAULT_SETTINGS)
@@ -39,12 +40,49 @@ export function useUrlToImage() {
   const opt = <K extends keyof ImageSettings>(key: K, val: ImageSettings[K]) =>
     setOptions(prev => ({ ...prev, [key]: val }))
 
+  const fetchSuggestions = useCallback(async (inputUrl: string) => {
+    const normalized = validateUrl(inputUrl)
+    if (!normalized.ok) return
+    try {
+      const selectors = await convertService.getSelectors(normalized.url)
+      setSuggestedSelectors(selectors ?? [])
+    } catch {
+      setSuggestedSelectors([])
+    }
+  }, [])
+
+  useEffect(() => {
+    const t = setTimeout(() => fetchSuggestions(url), 600)
+    return () => clearTimeout(t)
+  }, [url, fetchSuggestions])
+
+  const applySuggested = useCallback((selectors?: string[]) => {
+    const sels = selectors || suggestedSelectors
+    if (!sels.length) return
+    blockMode.setBlockedSelectors(prev => [...new Set([...prev, ...sels.filter(isSafeSelector)])])
+    setSuggestedSelectors([])
+  }, [suggestedSelectors])
+
+  useEffect(() => {
+    if (previewHtml && suggestedSelectors.length) applySuggested()
+  }, [previewHtml, suggestedSelectors, applySuggested])
+
   const handleLoadPreview = async () => {
     const result = validateUrl(url)
     if (!result.ok) { setUrlError(result.error); return }
     setUrlError(null); setLoading('preview'); setImageUrl(null); setImageBlob(null)
     setPreviewHtml(null); setPreviewId(null); blockMode.setBlockedSelectors([]); blockMode.setIsBlockMode(false); setLogs([])
     try {
+      // Pull cached selectors for this URL/domain pattern and pre-apply them.
+      try {
+        const remembered = await convertService.getSelectors(result.url)
+        if (remembered?.length) {
+          blockMode.setBlockedSelectors(remembered.filter(isSafeSelector))
+        }
+      } catch {
+        // selector suggestion is best-effort only
+      }
+
       const id = await convertService.streamPreview(result.url, options.width || 1600, msg => setLogs(prev => [...prev, msg]))
       if (id) {
         const html = await convertService.getPreviewHtml(id)
@@ -59,16 +97,23 @@ export function useUrlToImage() {
     if (!result.ok && !previewHtml) { setUrlError(result.error); return }
     setLoading('capture')
     try {
+      const mergedBlockedSelectors = [
+        ...new Set([
+          ...blockMode.blockedSelectors,
+          ...suggestedSelectors.filter(isSafeSelector),
+        ]),
+      ]
+
       let payload: Parameters<typeof convertService.convertUrlToImage>[0]
       if (previewId) {
         payload = {
           url: result.ok ? result.url : url,
           previewId,
           options,
-          blockedSelectors: blockMode.blockedSelectors,
+          blockedSelectors: mergedBlockedSelectors,
         }
       } else {
-        payload = { url: result.ok ? result.url : url, options, blockedSelectors: blockMode.blockedSelectors }
+        payload = { url: result.ok ? result.url : url, options, blockedSelectors: mergedBlockedSelectors }
       }
       const blob = await convertService.convertUrlToImage(payload)
       setImageBlob(blob); setImageUrl(URL.createObjectURL(blob)); setPreviewHtml(null); setPreviewId(null)
