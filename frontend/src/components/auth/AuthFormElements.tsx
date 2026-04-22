@@ -42,11 +42,6 @@ export const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({ onSuccess })
   <div>
     <GoogleLogin
       onSuccess={onSuccess}
-      theme="outline"
-      size="large"
-      shape="pill"
-      text="continue_with"
-      width="320"
     />
   </div>
 )
