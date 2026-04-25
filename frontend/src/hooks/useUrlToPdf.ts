@@ -1,5 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
-import { convertService } from '@/services/convertService'
+import { sharedConvertService } from '@/services/convert/sharedConvertService'
+import { pdfConvertService } from '@/services/convert/pdfConvertService'
+import { CONVERT_SLOW_WARNING_MS, getConvertErrorMessage } from '@/services/convert/errorUtils'
 import { validateUrl, sanitizeFilename, isSafeSelector } from '@/lib/security'
 import { useBlockMode } from './useBlockMode'
 import type { HeaderFooterConfig, PdfSettings } from '@/types/convert'
@@ -59,6 +61,18 @@ export function useUrlToPdf() {
     setTimeout(() => setToast(null), 3000)
   }
 
+  const withSlowNotice = async <T>(label: string, action: () => Promise<T>): Promise<T> => {
+    const timerId = window.setTimeout(() => {
+      showToast(`${label} is taking longer than usual. Please wait...`)
+    }, CONVERT_SLOW_WARNING_MS)
+
+    try {
+      return await action()
+    } finally {
+      window.clearTimeout(timerId)
+    }
+  }
+
   const handleUrlChange = (v: string) => {
     setUrl(v)
     if (urlError && v.trim()) setUrlError(null)
@@ -83,11 +97,11 @@ export function useUrlToPdf() {
   const fetchSuggestions = useCallback(async (inputUrl: string) => {
     if (!inputUrl.startsWith('http')) return
     try {
-      const selectors = await convertService.getSelectors(inputUrl)
+      const selectors = await sharedConvertService.getSelectors(inputUrl)
       if (selectors.length) setSuggestedSelectors(selectors)
     } catch {}
     try {
-      const config = await convertService.getHeaderFooterSuggestion(inputUrl)
+      const config = await sharedConvertService.getHeaderFooterSuggestion(inputUrl)
       if (config) setHeaderFooter(config)
     } catch {}
   }, [])
@@ -116,12 +130,16 @@ export function useUrlToPdf() {
     blockMode.setIsBlockMode(false); setLogs([])
     try {
       const layout = calcPdfLayout(options)
-      const id = await convertService.streamPreview(result.url, layout.printableW, msg => setLogs(prev => [...prev, msg]))
+      const id = await withSlowNotice('Preview loading', () =>
+        sharedConvertService.streamPreview(result.url, layout.printableW, msg => setLogs(prev => [...prev, msg])),
+      )
       if (id) {
-        const html = await convertService.getPreviewHtml(id)
+        const html = await sharedConvertService.getPreviewHtml(id)
         setPreviewId(id); setPreviewHtml(html); setPreviewViewportW(layout.printableW); showToast('Edit PDF loaded')
       }
-    } catch (e: any) { showToast(e.message || 'Failed to load preview', 'err') }
+    } catch (error) {
+      showToast(getConvertErrorMessage(error, 'Failed to load preview'), 'err')
+    }
     finally { setLoading(null) }
   }
 
@@ -139,10 +157,12 @@ export function useUrlToPdf() {
       let activePreviewId = previewId
       const needsPreviewReload = !activePreviewId || previewViewportW !== layout.printableW
       if (needsPreviewReload) {
-        const generatedPreviewId = await convertService.streamPreview(
-          safeUrl,
-          layout.printableW,
-          msg => setLogs(prev => [...prev, msg]),
+        const generatedPreviewId = await withSlowNotice('Preparing conversion', () =>
+          sharedConvertService.streamPreview(
+            safeUrl,
+            layout.printableW,
+            msg => setLogs(prev => [...prev, msg]),
+          ),
         )
         if (!generatedPreviewId) throw new Error('Failed to prepare hidden preview')
         activePreviewId = generatedPreviewId
@@ -153,15 +173,19 @@ export function useUrlToPdf() {
       const iframeDoc = iframeRef.current?.contentDocument
       const livePreviewHtml = iframeDoc?.documentElement?.outerHTML || undefined
 
-      const blob = await convertService.convertPreview({
-        previewId: activePreviewId ?? undefined,
-        url: safeUrl,
-        previewHtml: livePreviewHtml,
-        options: safeOpts,
-        blockedSelectors: blockMode.blockedSelectors,
-        headerFooter,
-      })
+      const blob = await withSlowNotice('PDF conversion', () =>
+        pdfConvertService.convertPreview({
+          previewId: activePreviewId ?? undefined,
+          url: safeUrl,
+          previewHtml: livePreviewHtml,
+          options: safeOpts,
+          blockedSelectors: blockMode.blockedSelectors,
+          headerFooter,
+        }),
+      )
       setPdfPreview(URL.createObjectURL(blob)); setPreviewHtml(null); setPreviewId(null); setPreviewViewportW(null); showToast('PDF generated')
+    } catch (error) {
+      showToast(getConvertErrorMessage(error, 'Failed to generate PDF'), 'err')
     }
     finally { setLoading(null) }
   }

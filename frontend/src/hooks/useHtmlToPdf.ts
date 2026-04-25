@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react'
-import { convertService } from '@/services/convertService'
+import { pdfConvertService } from '@/services/convert/pdfConvertService'
+import { CONVERT_SLOW_WARNING_MS, getConvertErrorMessage } from '@/services/convert/errorUtils'
 import { sanitizeFilename, validateHtmlContent } from '@/lib/security'
 import type { HeaderFooterConfig, PdfSettings } from '@/types/convert'
 
@@ -29,6 +30,18 @@ export function useHtmlToPdf() {
   const showToast = (msg: string, type: 'ok' | 'err' = 'ok') => {
     setToast({ msg, type })
     setTimeout(() => setToast(null), 3000)
+  }
+
+  const withSlowNotice = async <T>(label: string, action: () => Promise<T>): Promise<T> => {
+    const timerId = window.setTimeout(() => {
+      showToast(`${label} is taking longer than usual. Please wait...`)
+    }, CONVERT_SLOW_WARNING_MS)
+
+    try {
+      return await action()
+    } finally {
+      window.clearTimeout(timerId)
+    }
   }
 
   const opt = <K extends keyof PdfSettings>(key: K, val: PdfSettings[K]) =>
@@ -77,10 +90,14 @@ export function useHtmlToPdf() {
     setLoading(true)
     try {
       const safeOptions = { ...options, filename: sanitizeFilename(options.filename) }
-      const blob = await convertService.convertHtmlToPdf({ html: htmlContent, options: safeOptions, headerFooter })
+      const blob = await withSlowNotice('PDF conversion', () =>
+        pdfConvertService.convertHtmlToPdf({ html: htmlContent, options: safeOptions, headerFooter }),
+      )
       setPdfPreview(URL.createObjectURL(blob))
       showToast('PDF generated')
-    } catch { showToast('Generation failed', 'err') }
+    } catch (error) {
+      showToast(getConvertErrorMessage(error, 'Generation failed'), 'err')
+    }
     finally { setLoading(false) }
   }
 

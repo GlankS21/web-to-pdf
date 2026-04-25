@@ -30,7 +30,9 @@ RUN npm ci --omit=dev && npm cache clean --force
 
 COPY . .
 
-RUN useradd -m pptruser
+RUN useradd -m pptruser \
+    && mkdir -p /app/uploads/conversions \
+    && chown -R pptruser:pptruser /app
 USER pptruser
 
 EXPOSE 5001

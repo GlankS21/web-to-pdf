@@ -1384,6 +1384,61 @@ input, select, textarea { font-family: inherit; }
   .cvt-steps-grid  { grid-template-columns: 1fr; }
 }
 
+.not-found-wrap {
+  flex: 1;
+  min-height: calc(100vh - 120px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+  padding: 36px 20px;
+}
+
+.not-found-code {
+  font-size: 64px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  color: var(--teal);
+}
+
+.not-found-title {
+  font-size: 30px;
+  line-height: 1.2;
+}
+
+.not-found-desc {
+  max-width: 520px;
+  color: var(--gray-text);
+}
+
+.not-found-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+@media (max-width: 640px) {
+  .not-found-code {
+    font-size: 48px;
+  }
+
+  .not-found-title {
+    font-size: 24px;
+  }
+
+  .not-found-actions {
+    width: 100%;
+  }
+
+  .not-found-actions a {
+    width: 100%;
+  }
+}
+
 @theme inline {
   --radius-sm: calc(var(--radius-token) - 2px);
   --radius-md: var(--radius-token);

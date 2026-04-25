@@ -1,8 +1,11 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
-import { convertService } from '@/services/convertService'
+import { sharedConvertService } from '@/services/convert/sharedConvertService'
+import { imageConvertService } from '@/services/convert/imageConvertService'
+import { CONVERT_SLOW_WARNING_MS, getConvertErrorMessage } from '@/services/convert/errorUtils'
 import { validateUrl, sanitizeFilename, isSafeSelector } from '@/lib/security'
 import { useBlockMode } from './useBlockMode'
 import type { ImageSettings } from '@/types/convert'
+import type { ConvertImagePayload } from '@/services/convert/imageConvertService'
 
 export const IMAGE_DEFAULT_SETTINGS: ImageSettings = {
   filename: '', format: 'png', quality: 90, fullPage: true, width: 1600, height: 900,
@@ -32,6 +35,18 @@ export function useUrlToImage() {
     setTimeout(() => setToast(null), 3000)
   }
 
+  const withSlowNotice = async <T>(label: string, action: () => Promise<T>): Promise<T> => {
+    const timerId = window.setTimeout(() => {
+      showToast(`${label} is taking longer than usual. Please wait...`)
+    }, CONVERT_SLOW_WARNING_MS)
+
+    try {
+      return await action()
+    } finally {
+      window.clearTimeout(timerId)
+    }
+  }
+
   const handleUrlChange = (v: string) => {
     setUrl(v)
     if (urlError && v.trim()) setUrlError(null)
@@ -44,7 +59,7 @@ export function useUrlToImage() {
     const normalized = validateUrl(inputUrl)
     if (!normalized.ok) return
     try {
-      const selectors = await convertService.getSelectors(normalized.url)
+      const selectors = await sharedConvertService.getSelectors(normalized.url)
       setSuggestedSelectors(selectors ?? [])
     } catch {
       setSuggestedSelectors([])
@@ -75,7 +90,7 @@ export function useUrlToImage() {
     try {
       // Pull cached selectors for this URL/domain pattern and pre-apply them.
       try {
-        const remembered = await convertService.getSelectors(result.url)
+        const remembered = await sharedConvertService.getSelectors(result.url)
         if (remembered?.length) {
           blockMode.setBlockedSelectors(remembered.filter(isSafeSelector))
         }
@@ -83,12 +98,16 @@ export function useUrlToImage() {
         // selector suggestion is best-effort only
       }
 
-      const id = await convertService.streamPreview(result.url, options.width || 1600, msg => setLogs(prev => [...prev, msg]))
+      const id = await withSlowNotice('Preview loading', () =>
+        sharedConvertService.streamPreview(result.url, options.width || 1600, msg => setLogs(prev => [...prev, msg])),
+      )
       if (id) {
-        const html = await convertService.getPreviewHtml(id)
+        const html = await sharedConvertService.getPreviewHtml(id)
         setPreviewId(id); setPreviewHtml(html); showToast('Preview loaded')
       }
-    } catch (e: any) { showToast(e.message || 'Failed to load preview', 'err') }
+    } catch (error) {
+      showToast(getConvertErrorMessage(error, 'Failed to load preview'), 'err')
+    }
     finally { setLoading(null) }
   }
 
@@ -104,7 +123,7 @@ export function useUrlToImage() {
         ]),
       ]
 
-      let payload: Parameters<typeof convertService.convertUrlToImage>[0]
+      let payload: ConvertImagePayload
       if (previewId) {
         payload = {
           url: result.ok ? result.url : url,
@@ -115,10 +134,12 @@ export function useUrlToImage() {
       } else {
         payload = { url: result.ok ? result.url : url, options, blockedSelectors: mergedBlockedSelectors }
       }
-      const blob = await convertService.convertUrlToImage(payload)
+      const blob = await withSlowNotice('Image capture', () => imageConvertService.convertUrlToImage(payload))
       setImageBlob(blob); setImageUrl(URL.createObjectURL(blob)); setPreviewHtml(null); setPreviewId(null)
       showToast('Screenshot captured')
-    } catch { showToast('Capture failed', 'err') }
+    } catch (error) {
+      showToast(getConvertErrorMessage(error, 'Capture failed'), 'err')
+    }
     finally { setLoading(null) }
   }
 
