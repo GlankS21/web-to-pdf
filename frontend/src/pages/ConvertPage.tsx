@@ -24,7 +24,7 @@ const FAQ = [
 const ConvertPage: React.FC = () => {
   const {
     url, urlError, loading, pdfPreview, previewHtml, logs,
-    options, headerFooter, toast, iframeRef, settingsOpen,
+    options, headerFooter, iframeRef, settingsOpen,
     isBlockMode, blockedSelectors, pdfLayout,
     handleUrlChange, handleLoadPreview, handleGeneratePdf,
     handleDownloadPdf, opt, setHeaderFooter, handleLogoUpload,
@@ -71,7 +71,7 @@ const ConvertPage: React.FC = () => {
   )
 
   return (
-    <ConvertPageLayout navActive="url-pdf" hero={hero} bottomSections={bottomSections} toast={toast}>
+    <ConvertPageLayout navActive="url-pdf" hero={hero} bottomSections={bottomSections}>
       {content}
     </ConvertPageLayout>
   )

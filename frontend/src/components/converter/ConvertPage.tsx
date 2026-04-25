@@ -7,23 +7,19 @@ interface ConvertPageProps {
   hero: React.ReactNode
   children: React.ReactNode
   bottomSections?: React.ReactNode
-  toast?: { type: string; msg: string } | null
 }
 
-const ConvertPage: React.FC<ConvertPageProps> = ({ navActive, hero, children, bottomSections, toast,}) => {
+const ConvertPage: React.FC<ConvertPageProps> = ({ navActive, hero, children, bottomSections }) => {
   return (
-    <>
-      <div className="content">
-        <NavBar active={navActive} />
-        <div className="content-center">
-          {hero}
-          <div className="content-preview">{children}</div>
-          {bottomSections}
-        </div>
-        <Footer />
+    <div className="content">
+      <NavBar active={navActive} />
+      <div className="content-center">
+        {hero}
+        <div className="content-preview">{children}</div>
+        {bottomSections}
       </div>
-      {toast && <div className={`app-toast ${toast.type}`}>{toast.msg}</div>}
-    </>
+      <Footer />
+    </div>
   )
 }
 

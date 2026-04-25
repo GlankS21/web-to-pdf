@@ -8,6 +8,26 @@ const puppeteer = puppeteerExtra;
 const DEFAULT_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 
+const MAX_CONCURRENT_BROWSERS = Math.max(1, Number.parseInt(process.env.MAX_CONCURRENT_BROWSERS || '4', 10));
+let activeBrowsers = 0;
+const browserWaitQueue = [];
+
+const acquireBrowserSlot = async () => {
+  if (activeBrowsers < MAX_CONCURRENT_BROWSERS) {
+    activeBrowsers += 1;
+    return;
+  }
+
+  await new Promise(resolve => browserWaitQueue.push(resolve));
+  activeBrowsers += 1;
+};
+
+const releaseBrowserSlot = () => {
+  activeBrowsers = Math.max(0, activeBrowsers - 1);
+  const next = browserWaitQueue.shift();
+  if (next) next();
+};
+
 const getExecPath = () => {
   if (process.env.PUPPETEER_EXECUTABLE_PATH) return process.env.PUPPETEER_EXECUTABLE_PATH;
   if (process.platform === 'win32') {
@@ -47,21 +67,47 @@ const shouldBlock = (url) => {
 };
 
 export const launchBrowser = async ({ extraArgs = [] } = {}) => {
+  await acquireBrowserSlot();
+
   const proxyUrl = process.env.PROXY_URL;
-  return puppeteer.launch({
-    headless: 'new',
-    args: [
-      '--no-sandbox', '--disable-setuid-sandbox',
-      '--disable-dev-shm-usage', '--disable-gpu',
-      '--font-render-hinting=none',
-      '--disable-blink-features=AutomationControlled',
-      '--disable-infobars',
-      ...(proxyUrl ? [`--proxy-server=${proxyUrl}`] : []),
-      ...extraArgs,
-    ],
-    executablePath: getExecPath(),
-    ignoreDefaultArgs: ['--enable-automation'],
-  });
+  try {
+    const browser = await puppeteer.launch({
+      headless: 'new',
+      args: [
+        '--no-sandbox', '--disable-setuid-sandbox',
+        '--disable-dev-shm-usage', '--disable-gpu',
+        '--font-render-hinting=none',
+        '--disable-blink-features=AutomationControlled',
+        '--disable-infobars',
+        ...(proxyUrl ? [`--proxy-server=${proxyUrl}`] : []),
+        ...extraArgs,
+      ],
+      executablePath: getExecPath(),
+      ignoreDefaultArgs: ['--enable-automation'],
+    });
+
+    let slotReleased = false;
+    const releaseOnce = () => {
+      if (slotReleased) return;
+      slotReleased = true;
+      releaseBrowserSlot();
+    };
+
+    const originalClose = browser.close.bind(browser);
+    browser.close = async (...args) => {
+      try {
+        return await originalClose(...args);
+      } finally {
+        releaseOnce();
+      }
+    };
+
+    browser.__releaseSlot = releaseOnce;
+    return browser;
+  } catch (error) {
+    releaseBrowserSlot();
+    throw error;
+  }
 };
 
 export const createPage = async (browser, { viewport } = {}) => {
@@ -89,6 +135,7 @@ export const withBrowser = async (fn, { extraArgs = [], viewport } = {}) => {
         const proc = browser.process?.();
         if (proc && !proc.killed) proc.kill('SIGKILL');
       } catch {}
+      browser.__releaseSlot?.();
     }
   }
 };

@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
+import { toast } from 'sonner'
 import { sharedConvertService } from '@/services/convert/sharedConvertService'
 import { imageConvertService } from '@/services/convert/imageConvertService'
 import { CONVERT_SLOW_WARNING_MS, getConvertErrorMessage } from '@/services/convert/errorUtils'
@@ -20,7 +21,6 @@ export function useUrlToImage() {
   const [previewHtml, setPreviewHtml] = useState<string | null>(null)
   const [previewId, setPreviewId]     = useState<string | null>(null)
   const [suggestedSelectors, setSuggestedSelectors] = useState<string[]>([])
-  const [toast, setToast]             = useState<{ msg: string; type: 'ok' | 'err' } | null>(null)
   const [logs, setLogs]               = useState<string[]>([])
   const [options, setOptions]         = useState<ImageSettings>(IMAGE_DEFAULT_SETTINGS)
   const [settingsOpen, setSettingsOpen] = useState(() => {
@@ -31,8 +31,11 @@ export function useUrlToImage() {
   const blockMode = useBlockMode(iframeRef, previewHtml)
 
   const showToast = (msg: string, type: 'ok' | 'err' = 'ok') => {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 3000)
+    if (type === 'err') {
+      toast.error(msg)
+      return
+    }
+    toast.success(msg)
   }
 
   const withSlowNotice = async <T>(label: string, action: () => Promise<T>): Promise<T> => {
@@ -160,7 +163,7 @@ export function useUrlToImage() {
 
   return {
     url, urlError, loading, imageUrl, imageBlob, previewHtml, logs,
-    options, settingsOpen, toast, iframeRef, imageLayout,
+    options, settingsOpen, iframeRef, imageLayout,
     ...blockMode,
     handleUrlChange, handleLoadPreview, handleCapture,
     handleDownload, opt, setImageUrl, setImageBlob, setSettingsOpen,

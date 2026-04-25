@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react'
+import { toast } from 'sonner'
 import { pdfConvertService } from '@/services/convert/pdfConvertService'
 import { CONVERT_SLOW_WARNING_MS, getConvertErrorMessage } from '@/services/convert/errorUtils'
 import { sanitizeFilename, validateHtmlContent } from '@/lib/security'
@@ -20,7 +21,6 @@ export function useHtmlToPdf() {
   const [fileName, setFileName]       = useState('')
   const [loading, setLoading]         = useState(false)
   const [pdfPreview, setPdfPreview]   = useState<string | null>(null)
-  const [toast, setToast]             = useState<{ msg: string; type: 'ok' | 'err' } | null>(null)
   const [options, setOptions]         = useState<PdfSettings>(HTML_PDF_DEFAULT_SETTINGS)
   const [headerFooter, setHeaderFooter] = useState<HeaderFooterConfig>(HTML_HF_DEFAULT)
   const [settingsOpen, setSettingsOpen] = useState(() => {
@@ -28,8 +28,11 @@ export function useHtmlToPdf() {
   })
 
   const showToast = (msg: string, type: 'ok' | 'err' = 'ok') => {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 3000)
+    if (type === 'err') {
+      toast.error(msg)
+      return
+    }
+    toast.success(msg)
   }
 
   const withSlowNotice = async <T>(label: string, action: () => Promise<T>): Promise<T> => {
@@ -114,7 +117,7 @@ export function useHtmlToPdf() {
     htmlContent, setHtmlContent,
     fileName, loading, pdfPreview, setPdfPreview,
     options, headerFooter, setHeaderFooter,
-    settingsOpen, mediaItems, toast,
+    settingsOpen, mediaItems,
     opt, handleFileUpload, handleLogoUpload,
     handleGenerate, handleDownloadPdf, setSettingsOpen,
   }

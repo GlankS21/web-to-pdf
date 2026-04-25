@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
+import { toast } from 'sonner'
 import { sharedConvertService } from '@/services/convert/sharedConvertService'
 import { pdfConvertService } from '@/services/convert/pdfConvertService'
 import { CONVERT_SLOW_WARNING_MS, getConvertErrorMessage } from '@/services/convert/errorUtils'
@@ -44,7 +45,6 @@ export function useUrlToPdf() {
   const [previewId, setPreviewId]                   = useState<string | null>(null)
   const [previewViewportW, setPreviewViewportW]     = useState<number | null>(null)
   const [suggestedSelectors, setSuggestedSelectors] = useState<string[]>([])
-  const [toast, setToast]                           = useState<{ msg: string; type: 'ok' | 'err' } | null>(null)
   const [logs, setLogs]                             = useState<string[]>([])
   const [options, setOptions]                       = useState<PdfSettings>(PDF_DEFAULT_SETTINGS)
   const [headerFooter, setHeaderFooter]             = useState<HeaderFooterConfig>(HF_DEFAULT)
@@ -57,8 +57,11 @@ export function useUrlToPdf() {
   const blockMode = useBlockMode(iframeRef, previewHtml, layoutBindKey)
 
   const showToast = (msg: string, type: 'ok' | 'err' = 'ok') => {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 3000)
+    if (type === 'err') {
+      toast.error(msg)
+      return
+    }
+    toast.success(msg)
   }
 
   const withSlowNotice = async <T>(label: string, action: () => Promise<T>): Promise<T> => {
@@ -200,7 +203,7 @@ export function useUrlToPdf() {
 
   return {
     url, urlError, loading, pdfPreview, previewHtml, logs,
-    options, headerFooter, toast, iframeRef, settingsOpen,
+    options, headerFooter, iframeRef, settingsOpen,
     pdfLayout: calcPdfLayout(options),
     ...blockMode,
     handleUrlChange, handleLoadPreview, handleGeneratePdf,

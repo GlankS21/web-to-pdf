@@ -24,7 +24,7 @@ const FAQ = [
 const WebToImagePage: React.FC = () => {
   const {
     url, urlError, loading, imageUrl, previewHtml, logs,
-    options, settingsOpen, toast, iframeRef, imageLayout,
+    options, settingsOpen, iframeRef, imageLayout,
     isBlockMode, blockedSelectors,
     handleUrlChange, handleLoadPreview, handleCapture,
     handleDownload, opt, setIsBlockMode, handleUndo, handleReset,
@@ -76,7 +76,6 @@ const WebToImagePage: React.FC = () => {
       navActive="url-img"
       hero={hero}
       bottomSections={bottomSections}
-      toast={toast}
     >
       {content}
     </ConvertPageLayout>

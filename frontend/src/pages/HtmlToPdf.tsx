@@ -26,7 +26,7 @@ const HtmlToPdfPage: React.FC = () => {
   const {
     mode, setMode, htmlContent, setHtmlContent, fileName,
     loading, pdfPreview, setPdfPreview, options, headerFooter,
-    setHeaderFooter, settingsOpen, mediaItems, toast,
+    setHeaderFooter, settingsOpen, mediaItems,
     opt, handleFileUpload, handleLogoUpload,
     handleGenerate, handleDownloadPdf, setSettingsOpen,
   } = useHtmlToPdf()
@@ -160,7 +160,7 @@ const HtmlToPdfPage: React.FC = () => {
   )
 
   return (
-    <ConvertPageLayout navActive="html-pdf" hero={hero} bottomSections={bottomSections} toast={toast}>
+    <ConvertPageLayout navActive="html-pdf" hero={hero} bottomSections={bottomSections}>
       {content}
     </ConvertPageLayout>
   )

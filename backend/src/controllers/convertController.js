@@ -1,62 +1,69 @@
 import fs from 'fs';
 import path from 'path';
-import { PDFDocument, pushGraphicsState, popGraphicsState, moveTo, lineTo, closePath, clip, endPath } from 'pdf-lib';
 import { launchBrowser, createPage, withBrowser, gotoPage } from '../libs/puppeteerUtils.js';
 import { buildHeaderTemplate, buildFooterTemplate } from '../libs/pdftemplates.js';
 import { createFilename, saveHistory, UPLOADS_DIR } from '../libs/fileutils.js';
 import { toUrlPattern, setPreview, getPreviewHtml, setPageCache, getPageCache, removePageCache, saveSelectors, getSavedSelectors, saveHeaderFooter, getSavedHeaderFooter } from '../libs/convertmemory.js';
 import { MOBILE_H, MM_TO_PX, PAPER_W, PAPER_H, BASE_PDF_CSS, disableAnimationsOnNewDocument, injectPageBreak, injectPdfPreset, removeBlankPages, applyBlockedSelectors, waitForImages } from '../libs/pdfUtils.js';
 
-const MM_TO_PT = 2.8346;
-const PAPER_PT = {
-  A4: { w: 595.28, h: 841.89 },
-  A3: { w: 841.89, h: 1190.55 },
-  Letter: { w: 612, h: 792 },
-  Legal: { w: 612, h: 1008 },
+const ERROR_CATALOG = {
+  INVALID_INPUT: { status: 400, code: 'INVALID_INPUT', retryable: false },
+  INVALID_URL: { status: 400, code: 'INVALID_URL', retryable: false },
+  PREVIEW_EXPIRED: { status: 410, code: 'PREVIEW_EXPIRED', retryable: false },
+  CONVERSION_TIMEOUT: { status: 504, code: 'CONVERSION_TIMEOUT', retryable: true, retryAfterMs: 2000 },
+  CONVERSION_FAILED: { status: 500, code: 'CONVERSION_FAILED', retryable: false },
 };
 
-const renderScreenshotPdf = async (pngBuffer, { format, landscape, mTop, mRight, mBottom, mLeft }) => {
-  const paper = PAPER_PT[format] ?? PAPER_PT.A4;
-  const pageW = landscape ? paper.h : paper.w;
-  const pageH = landscape ? paper.w : paper.h;
-  const marginTopPt = parseFloat(mTop) * MM_TO_PT;
-  const marginRightPt = parseFloat(mRight) * MM_TO_PT;
-  const marginBottomPt = parseFloat(mBottom) * MM_TO_PT;
-  const marginLeftPt = parseFloat(mLeft) * MM_TO_PT;
-  const availW = pageW - marginLeftPt - marginRightPt;
-  const availH = pageH - marginTopPt - marginBottomPt;
+const toApiErrorPayload = (type, message, fallbackError = 'Conversion failed') => {
+  const spec = ERROR_CATALOG[type] ?? ERROR_CATALOG.CONVERSION_FAILED;
+  return {
+    status: spec.status,
+    body: {
+      error: fallbackError,
+      code: spec.code,
+      message,
+      retryable: spec.retryable,
+      ...(spec.retryAfterMs ? { retryAfterMs: spec.retryAfterMs } : {}),
+    },
+  };
+};
 
-  const doc = await PDFDocument.create();
-  const img = await doc.embedPng(pngBuffer);
-  const scaledH = img.height * (availW / img.width);
-  const pageCount = Math.max(1, Math.ceil(scaledH / availH));
-  const baseY = pageH - marginTopPt - scaledH;
+const classifyConvertError = (error, fallbackMessage = 'Unexpected conversion error') => {
+  const message = error?.message || fallbackMessage;
+  const lower = String(message).toLowerCase();
 
-  for (let i = 0; i < pageCount; i++) {
-    const p = doc.addPage([pageW, pageH]);
-    // Clip to the printable area so the image never bleeds into margins of adjacent pages
-    p.pushOperators(
-      pushGraphicsState(),
-      moveTo(marginLeftPt, marginBottomPt),
-      lineTo(marginLeftPt + availW, marginBottomPt),
-      lineTo(marginLeftPt + availW, marginBottomPt + availH),
-      lineTo(marginLeftPt, marginBottomPt + availH),
-      closePath(),
-      clip(),
-      endPath(),
-    );
-    p.drawImage(img, {
-      x: marginLeftPt,
-      y: baseY + i * availH,
-      width: availW,
-      height: scaledH,
-    });
-    p.pushOperators(popGraphicsState());
+  if (lower.includes('preview expired')) {
+    return toApiErrorPayload('PREVIEW_EXPIRED', 'Preview expired, please reload preview');
   }
 
-  return Buffer.from(await doc.save());
+  if (lower.includes('timeout') || lower.includes('timed out')) {
+    return toApiErrorPayload('CONVERSION_TIMEOUT', message);
+  }
+
+  return toApiErrorPayload('CONVERSION_FAILED', message);
 };
 
+const validateHttpUrl = (rawUrl) => {
+  if (!rawUrl || typeof rawUrl !== 'string') {
+    return { ok: false, message: 'URL is required' };
+  }
+
+  try {
+    const parsed = new URL(rawUrl);
+    if (!['http:', 'https:'].includes(parsed.protocol)) {
+      return { ok: false, message: 'URL must start with http:// or https://' };
+    }
+    if (rawUrl.length > 2048) {
+      return { ok: false, message: 'URL is too long' };
+    }
+    return { ok: true, value: parsed.toString() };
+  } catch {
+    return { ok: false, message: 'Invalid URL format' };
+  }
+};
+
+// Tải trang, làm ấm asset lazy-load, chuẩn hóa URL tương đối và trả ra HTML preview
+// để frontend render lại gần với trạng thái người dùng vừa thấy.
 const capturePageHtml = async (page, url, { log = console.log, vpWidth } = {}) => {
   await page.emulateMediaType('screen');
   await gotoPage(page, url, { log, fast: true });
@@ -212,6 +219,7 @@ const capturePageHtml = async (page, url, { log = console.log, vpWidth } = {}) =
 };
 
 
+// Dùng SSE để stream log tiến trình preview về frontend theo thời gian thực.
 const setupSSE = (res) => {
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
@@ -226,6 +234,7 @@ const setupSSE = (res) => {
   return { send, log };
 };
 
+// Session id được dùng để lưu gợi ý selector/header-footer theo từng người dùng.
 const ensureSessionId = (req, res) => {
   let sid = req.cookies?.sessionId;
   if (!sid) {
@@ -237,23 +246,30 @@ const ensureSessionId = (req, res) => {
 
 export const previewWebsite = async (req, res) => {
   const { url, viewportWidth } = req.body;
-  if (!url) return res.status(400).json({ error: 'URL is required' });
+  const validatedUrl = validateHttpUrl(url);
+  if (!validatedUrl.ok) {
+    const badUrl = toApiErrorPayload('INVALID_URL', validatedUrl.message, 'Invalid request');
+    return res.status(badUrl.status).json(badUrl.body);
+  }
   if (!viewportWidth || !Number.isFinite(+viewportWidth)) return res.status(400).json({ error: 'viewportWidth is required' });
 
   ensureSessionId(req, res);
   const { send, log } = setupSSE(res);
 
+  // Frontend gửi printable width; backend preview đúng width này để PDF sau đó ít lệch layout nhất.
   const vpW = Math.round(+viewportWidth);
   let browser;
   try {
-    log(`[preview] ${url}`);
+    log(`[preview] ${validatedUrl.value}`);
     browser = await launchBrowser();
     const page = await createPage(browser, { viewport: { width: vpW, height: MOBILE_H } });
 
-    const html = await capturePageHtml(page, url, { log, vpWidth: vpW });
+    // Capture HTML đã ổn định tương đối để frontend hiển thị trong iframe preview.
+    const html = await capturePageHtml(page, validatedUrl.value, { log, vpWidth: vpW });
     const previewId = setPreview(html);
 
-    setPageCache(previewId, browser, page, url, vpW);
+    // Giữ browser/page gốc tạm thời để flow convert từ preview có thể fallback dùng lại context này.
+    setPageCache(previewId, browser, page, validatedUrl.value, vpW);
 
     log(`[preview] cached -> ${previewId}`);
     send('done', { previewId });
@@ -261,7 +277,8 @@ export const previewWebsite = async (req, res) => {
   } catch (error) {
     console.error('[preview] error:', error.message);
     if (browser) browser.close().catch(() => {});
-    send('error', { message: error.message });
+    const mapped = classifyConvertError(error, 'Failed to load preview');
+    send('error', mapped.body);
     res.end();
   }
 };
@@ -295,18 +312,23 @@ export const getSuggestedSelectors = (req, res) => {
 
 export const urlToPdf = async (req, res) => {
   const { url, options = {}, blockedSelectors = [], headerFooter } = req.body;
-  if (!url) return res.status(400).json({ error: 'URL is required' });
+  const validatedUrl = validateHttpUrl(url);
+  if (!validatedUrl.ok) {
+    const badUrl = toApiErrorPayload('INVALID_URL', validatedUrl.message, 'Invalid request');
+    return res.status(badUrl.status).json(badUrl.body);
+  }
 
   const sessionId = ensureSessionId(req, res);
-  const filename = options.filename || createFilename(url);
-  const savedHf = getSavedHeaderFooter(sessionId, url);
+  const filename = options.filename || createFilename(validatedUrl.value);
+  const savedHf = getSavedHeaderFooter(sessionId, validatedUrl.value);
   const hfConfig = headerFooter ?? savedHf;
-  if (hfConfig) saveHeaderFooter(sessionId, url, hfConfig);
+  if (hfConfig) saveHeaderFooter(sessionId, validatedUrl.value, hfConfig);
 
-  console.log(`[urlToPdf] ${url}`);
+  console.log(`[urlToPdf] ${validatedUrl.value}`);
 
   try {
     const pdfBuffer = await withBrowser(async (_browser, page) => {
+      // Giảm dấu hiệu headless cơ bản để hạn chế site trả layout khác khi detect automation.
       await page.evaluateOnNewDocument(() => {
         Object.defineProperty(navigator, 'webdriver', { get: () => false });
         window.navigator.chrome = { runtime: {}, app: {} };
@@ -318,18 +340,28 @@ export const urlToPdf = async (req, res) => {
         Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
       });
 
+      // Viewport được ép theo printable width để text wrap gần với preview hơn.
       const format = options.format || 'A4';
       const landscape = options.landscape || false;
       const paperW = landscape ? (PAPER_H[format] ?? 1123) : (PAPER_W[format] ?? 794);
-      const viewportW = Math.max(paperW, 1200);
+      const viewportW = Math.round(
+        paperW
+        - parseFloat(options.marginLeft || '10mm') * MM_TO_PX
+        - parseFloat(options.marginRight || '10mm') * MM_TO_PX,
+      );
 
-      await page.setViewport({ width: viewportW, height: 900 });
+      await page.setViewport({ width: viewportW, height: MOBILE_H });
       await page.emulateMediaType('screen');
-      await gotoPage(page, url);
+      await gotoPage(page, validatedUrl.value);
+
+      // Re-apply các phần người dùng đã chọn ẩn trước khi in PDF.
       await applyBlockedSelectors(page, blockedSelectors);
+
+      // Dọn sticky/fixed chrome, dialog, menu nổi... để đầu ra sạch hơn.
       await injectPdfPreset(page);
       if (options.pageBreak) await injectPageBreak(page);
 
+      // Đây là điểm tạo PDF cuối cùng bằng page.pdf để giữ text vector và hỗ trợ header/footer native.
       const raw = await page.pdf({
         format, landscape,
         margin: {
@@ -341,16 +373,18 @@ export const urlToPdf = async (req, res) => {
         displayHeaderFooter: !!options.displayHeaderFooter,
         headerTemplate: buildHeaderTemplate(hfConfig),
         footerTemplate: buildFooterTemplate(hfConfig),
+        printBackground: true,
       });
       return options.pageBreak ? removeBlankPages(raw) : raw;
     });
 
-    if (sessionId) saveSelectors(sessionId, url, blockedSelectors);
+    // Lưu selector để những lần sau có thể gợi ý lại cho frontend.
+    if (sessionId) saveSelectors(sessionId, validatedUrl.value, blockedSelectors);
 
     if (req.user?._id) {
       const filePath = path.join(UPLOADS_DIR, `${req.user._id}-${Date.now()}.pdf`);
       await fs.promises.writeFile(filePath, pdfBuffer);
-      await saveHistory(req.user._id, 'url-to-pdf', filename, filePath, url);
+      await saveHistory(req.user._id, 'url-to-pdf', filename, filePath, validatedUrl.value);
     }
 
     res.setHeader('Content-Type', 'application/pdf');
@@ -358,16 +392,25 @@ export const urlToPdf = async (req, res) => {
     res.send(pdfBuffer);
   } catch (error) {
     console.error('[urlToPdf] error:', error.message);
-    res.status(500).json({ error: 'Conversion failed', message: error.message });
+    const mapped = classifyConvertError(error, 'Conversion failed');
+    res.status(mapped.status).json(mapped.body);
   }
 };
 
+// Flow convert từ preview -> PDF.
+// Mục tiêu là bám sát đúng HTML preview người dùng vừa xem/chỉnh trước khi tải file.
 export const convertPreview = async (req, res) => {
   const { previewId, previewHtml, options = {}, blockedSelectors = [], headerFooter } = req.body;
-  if (!previewId) return res.status(400).json({ error: 'previewId is required' });
+  if (!previewId) {
+    const invalid = toApiErrorPayload('INVALID_INPUT', 'previewId is required', 'Invalid request');
+    return res.status(invalid.status).json(invalid.body);
+  }
 
   const cached = getPageCache(previewId);
-  if (!cached) return res.status(410).json({ error: 'Preview expired, please reload preview' });
+  if (!cached) {
+    const expired = toApiErrorPayload('PREVIEW_EXPIRED', 'Preview expired, please reload preview', 'Conversion failed');
+    return res.status(expired.status).json(expired.body);
+  }
 
   const { page, url: sourceUrl, vpW: originalVpW } = cached;
   const sessionId = ensureSessionId(req, res);
@@ -380,17 +423,21 @@ export const convertPreview = async (req, res) => {
   const mLeft     = options.marginLeft   || '10mm';
   const mRight    = options.marginRight  || '10mm';
   
-  // Recalculate printable width based on current options (user might have changed margins)
+  // Người dùng có thể đổi margin/format sau bước preview, nên printable width phải tính lại theo options mới.
   const paperW    = landscape ? (PAPER_H[format] ?? 1123) : (PAPER_W[format] ?? 794);
   const printableW = Math.round(paperW - parseFloat(mLeft) * MM_TO_PX - parseFloat(mRight) * MM_TO_PX);
 
   const storedPreviewHtml = previewHtml || getPreviewHtml(previewId);
-  if (!storedPreviewHtml) return res.status(410).json({ error: 'Preview expired, please reload preview' });
-  const renderViewportW = Number.isFinite(+originalVpW) ? Math.round(+originalVpW) : printableW;
+  if (!storedPreviewHtml) {
+    const expired = toApiErrorPayload('PREVIEW_EXPIRED', 'Preview expired, please reload preview', 'Conversion failed');
+    return res.status(expired.status).json(expired.body);
+  }
+  const renderViewportW = printableW;
 
   console.log(`[convertPreview] format=${format} landscape=${landscape} originalVpW=${originalVpW} newPrintableW=${printableW}`);
 
   try {
+    // Timeout cục bộ theo từng bước giúp biết chính xác đoạn nào treo thay vì chỉ thấy request timeout chung.
     const withTimeout = async (promise, ms, label) => {
       let timer;
       try {
@@ -405,8 +452,8 @@ export const convertPreview = async (req, res) => {
       }
     };
 
+    // Chờ layout, font và network ổn định trước khi gọi page.pdf.
     const settlePage = async (pdfPage) => {
-      // Let microtasks/layout settle a bit
       try { await pdfPage.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); } catch {}
       try { await pdfPage.waitForNetworkIdle({ idleTime: 400, timeout: 4_000 }); } catch {}
       try {
@@ -420,13 +467,12 @@ export const convertPreview = async (req, res) => {
       try { await pdfPage.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); } catch {}
     };
 
-    const renderPageToPdf = async (pdfPage, { minimal = false } = {}) => {
+    // Hàm render PDF thống nhất cho cả snapshot path lẫn cached-page fallback.
+    const renderPageToPdf = async (pdfPage) => {
       await pdfPage.setViewport({ width: renderViewportW, height: MOBILE_H });
       await pdfPage.emulateMediaType('screen');
       await pdfPage.addStyleTag({
-        // When we render from iframe snapshot, avoid BASE_PDF_CSS because it can
-        // change layout vs what user sees in the iframe.
-        content: (minimal ? '' : BASE_PDF_CSS) + `
+        content: BASE_PDF_CSS + `
           *, *::before, *::after {
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
@@ -441,6 +487,8 @@ export const convertPreview = async (req, res) => {
       if (options.pageBreak) await injectPageBreak(pdfPage);
 
       await settlePage(pdfPage);
+
+      // Đây là điểm chốt tạo file PDF cuối cùng cho flow convert từ preview.
       return pdfPage.pdf({
         format, landscape,
         margin: { top: mTop, right: mRight, bottom: mBottom, left: mLeft },
@@ -455,8 +503,9 @@ export const convertPreview = async (req, res) => {
 
     let raw;
     try {
-      console.log('[convertPreview] snapshot render start');
+      console.log('[convertPreview] snapshot pdf render start');
       raw = await withBrowser(async (_browser, pdfPage) => {
+        // Snapshot path: dựng lại HTML preview trong page mới để giảm phụ thuộc vào runtime state cũ.
         await pdfPage.setJavaScriptEnabled(false);
 
         const ensuredBaseHtml = (() => {
@@ -468,8 +517,10 @@ export const convertPreview = async (req, res) => {
         const sanitizedPreviewHtml = ensuredBaseHtml
           .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
           .replace(/<style[^>]*id=(['"])__block_mode_styles\1[^>]*>[\s\S]*?<\/style>/gi, '')
+          .replace(/<style[^>]*id=(['"])__preview_fit_guard\1[^>]*>[\s\S]*?<\/style>/gi, '')
           .replace(/\siframe-hover-highlight\b/g, '');
 
+        // Nạp HTML preview đã sanitize vào page mới để backend render lại sát phần người dùng vừa thấy.
         console.log('[convertPreview] setContent start');
         await withTimeout(
           pdfPage.setContent(sanitizedPreviewHtml, { waitUntil: 'domcontentloaded', timeout: 20_000 }),
@@ -506,72 +557,24 @@ export const convertPreview = async (req, res) => {
           });
         } catch {}
 
-        await pdfPage.addStyleTag({ content: BASE_PDF_CSS }).catch(() => {});
+        // Chờ ảnh chưa load xong trước khi render PDF để giảm mismatch với preview.
         await withTimeout(waitForImages(pdfPage, 8_000), 10_000, 'waitForImages');
-        if (options.displayHeaderFooter) {
-          console.log('[convertPreview] snapshot pdf start');
-          return withTimeout(renderPageToPdf(pdfPage), 35_000, 'snapshot.pdf');
-        }
-
-        console.log('[convertPreview] snapshot screenshot start');
-        const shot = await withTimeout(
-          pdfPage.screenshot({ type: 'png', fullPage: true, captureBeyondViewport: true }),
-          30_000,
-          'snapshot.screenshot',
-        );
-        const out = await withTimeout(
-          renderScreenshotPdf(shot, { format, landscape, mTop, mRight, mBottom, mLeft }),
-          15_000,
-          'snapshot.pack-pdf',
-        );
-        console.log('[convertPreview] snapshot screenshot done');
-        return out;
+        return withTimeout(renderPageToPdf(pdfPage), 35_000, 'snapshot.pdf');
       }, { viewport: { width: renderViewportW, height: MOBILE_H } });
-      console.log('[convertPreview] snapshot render done');
+      console.log('[convertPreview] snapshot pdf render done');
     } catch (snapshotErr) {
+      // Nếu render lại từ HTML preview lỗi thì fallback sang page gốc đã cache ở bước preview.
       console.warn('[convertPreview] snapshot render failed, fallback to cached page:', snapshotErr?.message || snapshotErr);
-      console.log('[convertPreview] cached-page screenshot start');
+      console.log('[convertPreview] cached-page pdf start');
       await page.setOfflineMode(true).catch(() => {});
-      await page.setViewport({ width: renderViewportW, height: MOBILE_H });
-      await page.emulateMediaType('screen');
-      await page.addStyleTag({ content: BASE_PDF_CSS }).catch(() => {});
-      if (blockedSelectors.length > 0) await applyBlockedSelectors(page, blockedSelectors);
-
-      if (options.displayHeaderFooter) {
-        console.log('[convertPreview] using page.pdf() for header/footer support');
-        if (options.pageBreak) await injectPageBreak(page);
-        await settlePage(page);
-        raw = await withTimeout(
-          page.pdf({
-            format, landscape,
-            margin: { top: mTop, right: mRight, bottom: mBottom, left: mLeft },
-            displayHeaderFooter: true,
-            headerTemplate: buildHeaderTemplate(headerFooter),
-            footerTemplate: buildFooterTemplate(headerFooter),
-            printBackground: true,
-            scale: 1,
-            preferCSSPageSize: false,
-          }),
-          35_000,
-          'cached-page.pdf',
-        );
-      } else {
-        const shot = await withTimeout(
-          page.screenshot({ type: 'png', fullPage: true, captureBeyondViewport: true }),
-          30_000,
-          'cached-page.screenshot',
-        );
-        raw = await withTimeout(
-          renderScreenshotPdf(shot, { format, landscape, mTop, mRight, mBottom, mLeft }),
-          15_000,
-          'cached-page.pack-pdf',
-        );
-      }
-      console.log('[convertPreview] cached-page done');
+      raw = await withTimeout(renderPageToPdf(page), 35_000, 'cached-page.pdf');
+      console.log('[convertPreview] cached-page pdf done');
     }
 
+    // Một số layout khi bật pageBreak có thể sinh trang trắng, nên dọn lại ở cuối flow.
     const pdfBuffer = options.pageBreak ? await removeBlankPages(raw) : raw;
 
+    // Convert xong thì giải phóng preview cache để tránh giữ browser/page lâu không cần thiết.
     await removePageCache(previewId);
     if (sessionId && sourceUrl) saveSelectors(sessionId, sourceUrl, blockedSelectors);
 
@@ -587,6 +590,7 @@ export const convertPreview = async (req, res) => {
   } catch (error) {
     await removePageCache(previewId).catch(() => {});
     console.error('[convertPreview] error:', error.message);
-    res.status(500).json({ error: 'Conversion failed', message: error.message });
+    const mapped = classifyConvertError(error, 'Conversion failed');
+    res.status(mapped.status).json(mapped.body);
   }
 };

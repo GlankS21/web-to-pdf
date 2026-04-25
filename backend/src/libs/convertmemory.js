@@ -1,5 +1,10 @@
-const previewCache       = new Map();
-const selectorMemory     = new Map();
+const previewCache = new Map();
+
+const SESSION_STORE_TTL = 48 * 60 * 60_000;
+const MAX_SESSION_STORES = 500;
+const MAX_CACHED_PAGES = 10;
+
+const selectorMemory = new Map();
 const headerFooterMemory = new Map();
 
 const domainKey = (rawUrl) => {
@@ -30,9 +35,61 @@ export const getPreviewHtml = (previewId) => previewCache.get(previewId) ?? null
 const pageCache = new Map();
 const PAGE_TTL  = 15 * 60_000;
 
+const getSessionStore = (memoryMap, sessionId) => {
+  const now = Date.now();
+  const existing = memoryMap.get(sessionId);
+  if (existing && existing.expiresAt > now) {
+    existing.expiresAt = now + SESSION_STORE_TTL;
+    return existing.store;
+  }
+
+  if (existing) memoryMap.delete(sessionId);
+
+  if (memoryMap.size >= MAX_SESSION_STORES) {
+    let oldestKey = null;
+    let oldestExp = Infinity;
+    for (const [sid, entry] of memoryMap.entries()) {
+      if (entry.expiresAt < oldestExp) {
+        oldestExp = entry.expiresAt;
+        oldestKey = sid;
+      }
+    }
+    if (oldestKey) memoryMap.delete(oldestKey);
+  }
+
+  const store = new Map();
+  memoryMap.set(sessionId, { store, expiresAt: now + SESSION_STORE_TTL });
+  return store;
+};
+
+const peekSessionStore = (memoryMap, sessionId) => {
+  const now = Date.now();
+  const entry = memoryMap.get(sessionId);
+  if (!entry) return null;
+  if (entry.expiresAt <= now) {
+    memoryMap.delete(sessionId);
+    return null;
+  }
+  return entry.store;
+};
+
+const evictOldestPageCache = () => {
+  if (pageCache.size < MAX_CACHED_PAGES) return;
+  const oldestKey = pageCache.keys().next().value;
+  if (!oldestKey) return;
+  const oldest = pageCache.get(oldestKey);
+  if (!oldest) return;
+  clearTimeout(oldest.timer);
+  oldest.browser.close().catch(() => {});
+  pageCache.delete(oldestKey);
+};
+
 export const setPageCache = (previewId, browser, page, url, vpW) => {
   const existing = pageCache.get(previewId);
   if (existing) { clearTimeout(existing.timer); existing.browser.close().catch(() => {}); }
+
+  evictOldestPageCache();
+
   const timer = setTimeout(() => {
     const entry = pageCache.get(previewId);
     if (entry) { entry.browser.close().catch(() => {}); pageCache.delete(previewId); }
@@ -55,8 +112,7 @@ export const saveSelectors = (sessionId, url, selectors) => {
 
   const pattern = toUrlPattern(url);
   const hostPattern = domainKey(url);
-  if (!selectorMemory.has(sessionId)) selectorMemory.set(sessionId, new Map());
-  const store = selectorMemory.get(sessionId);
+  const store = getSessionStore(selectorMemory, sessionId);
 
   // Keep both URL-pattern and domain-level selector memory.
   store.set(pattern, [...selectors]);
@@ -70,7 +126,7 @@ export const saveSelectors = (sessionId, url, selectors) => {
 export const getSavedSelectors = (sessionId, url) => {
   const pattern = toUrlPattern(url);
   const hostPattern = domainKey(url);
-  const store = selectorMemory.get(sessionId);
+  const store = peekSessionStore(selectorMemory, sessionId);
   if (!store) return [];
 
   const exact = store.get(pattern) ?? [];
@@ -82,13 +138,13 @@ export const getSavedSelectors = (sessionId, url) => {
 export const saveHeaderFooter = (sessionId, url, config) => {
   if (!sessionId) return;
   const pattern = toUrlPattern(url);
-  if (!headerFooterMemory.has(sessionId)) headerFooterMemory.set(sessionId, new Map());
-  headerFooterMemory.get(sessionId).set(pattern, config);
+  const store = getSessionStore(headerFooterMemory, sessionId);
+  store.set(pattern, config);
   console.log(`Saved header/footer for [${sessionId}] → ${pattern}`);
 };
 
 export const getSavedHeaderFooter = (sessionId, url) => {
   if (!sessionId) return null;
   const pattern = toUrlPattern(url);
-  return headerFooterMemory.get(sessionId)?.get(pattern) ?? null;
+  return peekSessionStore(headerFooterMemory, sessionId)?.get(pattern) ?? null;
 };

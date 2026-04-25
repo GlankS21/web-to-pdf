@@ -7,58 +7,6 @@ const PAPER_PT = {
   Legal:  { w: 612,     h: 1008    },
 };
 const MM_TO_PT = 2.8346;
-const PT_TO_PX = 96 / 72;
-
-export const calcRawPageSize = ({ format = 'A4', landscape = false, marginTop = '20mm', marginBottom = '20mm', marginLeft = '10mm', marginRight = '10mm' } = {}) => {
-  const paper = PAPER_PT[format] ?? PAPER_PT.A4;
-  const pageW = landscape ? paper.h : paper.w;
-  const pageH = landscape ? paper.w : paper.h;
-
-  const mTop    = parseFloat(marginTop)    * MM_TO_PT;
-  const mBottom = parseFloat(marginBottom) * MM_TO_PT;
-  const mLeft   = parseFloat(marginLeft)   * MM_TO_PT;
-  const mRight  = parseFloat(marginRight)  * MM_TO_PT;
-
-  const availW = pageW - mLeft - mRight;
-  const availH = pageH - mTop - mBottom;
-
-  const srcW_pt = 480 / PT_TO_PX;
-  const srcH_pt = availH * srcW_pt / availW;
-
-  return { w: 480, h: Math.round(srcH_pt * PT_TO_PX) };
-};
-
-export const embedWithMargins = async (sourcePdfBuffer, { format = 'A4', landscape = false, marginTop = '20mm', marginBottom = '20mm', marginLeft = '10mm', marginRight = '10mm' } = {}) => {
-  const paper = PAPER_PT[format] ?? PAPER_PT.A4;
-  const pageW = landscape ? paper.h : paper.w;
-  const pageH = landscape ? paper.w : paper.h;
-
-  const mTop    = parseFloat(marginTop)    * MM_TO_PT;
-  const mBottom = parseFloat(marginBottom) * MM_TO_PT;
-  const mLeft   = parseFloat(marginLeft)   * MM_TO_PT;
-  const mRight  = parseFloat(marginRight)  * MM_TO_PT;
-
-  const availW = pageW - mLeft - mRight;
-  const availH = pageH - mTop - mBottom;
-
-  const sourceDoc = await PDFDocument.load(sourcePdfBuffer, { ignoreEncryption: true });
-  const targetDoc = await PDFDocument.create();
-
-  for (const sourcePage of sourceDoc.getPages()) {
-    const { width: srcW, height: srcH } = sourcePage.getSize();
-    const scale = Math.min(availW / srcW, availH / srcH);
-    const [embedded] = await targetDoc.embedPages([sourcePage]);
-    const newPage = targetDoc.addPage([pageW, pageH]);
-    newPage.drawPage(embedded, {
-      x: mLeft,
-      y: pageH - mTop - srcH * scale,
-      width: srcW * scale,
-      height: srcH * scale,
-    });
-  }
-
-  return Buffer.from(await targetDoc.save());
-};
 
 export const removeBlankPages = async (pdfBuffer) => {
   const doc = await PDFDocument.load(pdfBuffer, { ignoreEncryption: true });
@@ -125,36 +73,6 @@ export const BASE_PDF_CSS = `
 `;
 
 const CHROME_PATTERN = /\b(nav(bar|igation)?|sticky|fixed[-_]?(top|bottom|header|footer|nav)|site[-_]?header|top[-_]?bar|topbar|back[-_]?to[-_]?top|scroll[-_]?(top|up)|chat[-_]?(widget|button|bubble|launcher|icon)|intercom|drift[-_]|crisp|hubspot|zendesk|live[-_]?chat|messenger[-_]?icon|cookie[-_]?(bar|banner|consent|notice)|gdpr|ccpa|consent[-_]?bar|promo[-_]?(bar|banner)|announcement[-_]?bar|floating[-_]?(btn|button|cta)|social[-_]?(share|float))\b/i;
-
-export const injectPdfStyles = async (page) => {
-  await page.addStyleTag({
-    content: BASE_PDF_CSS + `[data-pdf-hidden="true"] { display: none !important; }`,
-  });
-
-  await page.evaluate((chromePatternSrc) => {
-    const hide = (el) => el.style.setProperty('display', 'none', 'important');
-    const CHROME_RE = new RegExp(chromePatternSrc, 'i');
-
-    document.querySelectorAll('*').forEach((el) => {
-      const s = window.getComputedStyle(el);
-      if (s.display === 'none' || s.visibility === 'hidden') return;
-      if (s.position !== 'fixed' && s.position !== 'sticky') return;
-
-      const tag  = el.tagName.toLowerCase();
-      const cls  = typeof el.className === 'string' ? el.className : '';
-      const id   = el.id || '';
-      const label = [tag, cls, id, el.getAttribute('role') || '', el.getAttribute('aria-label') || ''].join(' ');
-
-      if (CHROME_RE.test(label)) { hide(el); return; }
-
-      if (s.position === 'fixed') {
-        const z = parseInt(s.zIndex) || 0;
-        const r = el.getBoundingClientRect();
-        if (z > 999 || (r.width > window.innerWidth * 0.7 && r.height > 100)) hide(el);
-      }
-    });
-  }, CHROME_PATTERN.source);
-};
 
 export const injectPdfPreset = async (page) => {
   await page.addStyleTag({ content: BASE_PDF_CSS });
