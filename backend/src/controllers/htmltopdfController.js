@@ -4,7 +4,7 @@ import { withBrowser } from '../libs/puppeteerUtils.js';
 import { saveHistory, UPLOADS_DIR } from '../libs/fileutils.js';
 import { saveSelectors, saveHeaderFooter } from '../libs/convertmemory.js';
 import { buildHeaderTemplate, buildFooterTemplate } from '../libs/pdftemplates.js';
-import { BASE_PDF_CSS, removeBlankPages, waitForImages, MOBILE_H, MM_TO_PX, PAPER_W, PAPER_H } from '../libs/pdfUtils.js';
+import { removeBlankPages, waitForImages, MOBILE_H, MM_TO_PX, PAPER_W, PAPER_H } from '../libs/pdfUtils.js';
 
 export const htmlToPdf = async (req, res) => {
   const { html, options = {}, headerFooter, blockedSelectors, sourceUrl } = req.body;

@@ -1,13 +1,5 @@
 import { PDFDocument, PDFRawStream, PDFName, PDFArray, PDFRef } from 'pdf-lib';
 
-const PAPER_PT = {
-  A4:     { w: 595.28,  h: 841.89  },
-  A3:     { w: 841.89,  h: 1190.55 },
-  Letter: { w: 612,     h: 792     },
-  Legal:  { w: 612,     h: 1008    },
-};
-const MM_TO_PT = 2.8346;
-
 export const removeBlankPages = async (pdfBuffer) => {
   const doc = await PDFDocument.load(pdfBuffer, { ignoreEncryption: true });
   const pages = doc.getPages();
@@ -50,6 +42,7 @@ export const MM_TO_PX  = 3.7795;
 export const PAPER_W = { A4: 794, A3: 1123, Letter: 816, Legal: 816 };
 export const PAPER_H = { A4: 1123, A3: 1587, Letter: 1056, Legal: 1344 };
 
+// ========= ẩn các element được chọn ==========
 export const applyBlockedSelectors = async (page, selectors) => {
   if (!selectors?.length) return;
   await page.evaluate(sels => {
@@ -59,6 +52,7 @@ export const applyBlockedSelectors = async (page, selectors) => {
   await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
 };
 
+// ========== CSS cơ bản cho PDF ==========
 export const BASE_PDF_CSS = `
   html, body {
     background: #ffffff !important;
@@ -76,14 +70,13 @@ const CHROME_PATTERN = /\b(nav(bar|igation)?|sticky|fixed[-_]?(top|bottom|header
 
 export const injectPdfPreset = async (page) => {
   await page.addStyleTag({ content: BASE_PDF_CSS });
-
   await page.evaluate((chromePatternSrc) => {
+    // Ẩn tất cả element đã hidden sẵn
     const hide = (el) => el.style.setProperty('display', 'none', 'important');
     const CHROME_RE = new RegExp(chromePatternSrc, 'i');
-
     document.querySelectorAll('[aria-hidden="true"],[hidden]').forEach(hide);
     document.querySelectorAll('[style*="display: none"],[style*="display:none"]').forEach(hide);
-
+    // Dropdown đóng
     document.querySelectorAll('[aria-expanded="false"]').forEach((trigger) => {
       const id = trigger.getAttribute('aria-controls');
       if (id) {
@@ -91,14 +84,13 @@ export const injectPdfPreset = async (page) => {
         if (panel) hide(panel);
       }
     });
-
+    // Accordion mở
     document.querySelectorAll('details[open]').forEach((el) => el.removeAttribute('open'));
+    // Modal/dialog
     document.querySelectorAll('dialog').forEach((el) => { el.removeAttribute('open'); hide(el); });
-
+    // Checkbox
     document.querySelectorAll('input[type="checkbox"]').forEach((cb) => { cb.checked = false; });
-    document.querySelectorAll(
-      'li > h2 ~ div, li > h3 ~ div, li > h4 ~ div, li > label ~ div'
-    ).forEach(hide);
+    document.querySelectorAll('li > h2 ~ div, li > h3 ~ div, li > h4 ~ div, li > label ~ div').forEach(hide);
 
     document.querySelectorAll('nav, header, [class*="nav"], [class*="menu"], [class*="header"]').forEach((area) => {
       area.querySelectorAll('ul ul, li > ul, li > div').forEach((el) => {
@@ -155,9 +147,6 @@ export const injectPdfPreset = async (page) => {
   await page.evaluate(() => {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-
-    // Step 1: unfurl full-page scroll containers
-    // Reset elements whose transform pushes them significantly off-screen
     document.querySelectorAll('*').forEach(el => {
       const s = window.getComputedStyle(el);
       if (s.transform === 'none' || s.display === 'none') return;
@@ -170,25 +159,18 @@ export const injectPdfPreset = async (page) => {
         }
       } catch {}
     });
-
-    // Remove overflow:hidden from containers that wrap full-page sections
     document.querySelectorAll('*').forEach(el => {
       const s = window.getComputedStyle(el);
       if (s.overflow !== 'hidden' && s.overflowY !== 'hidden') return;
-      // If it has children taller than itself (scroll container pattern)
       if (el.scrollHeight > el.clientHeight * 1.5 && el.clientHeight >= vh * 0.8) {
         el.style.setProperty('overflow', 'visible', 'important');
         el.style.setProperty('height', 'auto', 'important');
       }
     });
-
-    // Step 2: collapse genuine full-height spacer sections
-    // (skip elements with off-screen children — already handled above)
     document.querySelectorAll('section, article, div, main, header, footer, aside').forEach(el => {
       const s = window.getComputedStyle(el);
       if (s.display === 'none' || s.visibility === 'hidden') return;
       if (parseFloat(s.height) < vh * 0.75) return;
-      // Skip if children significantly overflow (real content, not a spacer)
       if (el.scrollHeight > parseFloat(s.height) * 1.2) return;
       el.style.setProperty('height', 'auto', 'important');
       el.style.setProperty('min-height', '0', 'important');
@@ -196,6 +178,7 @@ export const injectPdfPreset = async (page) => {
   });
 };
 
+// ========== đợi tất cả ảnh load xong hoặc timeout ==========
 export const waitForImages = (page, timeoutMs = 10_000) =>
   Promise.race([
     page.evaluate(() => Promise.all(
@@ -204,8 +187,10 @@ export const waitForImages = (page, timeoutMs = 10_000) =>
       ).filter(Boolean)
     )),
     new Promise(r => setTimeout(r, timeoutMs)),
-  ]);
+  ]
+);
 
+// ========== tắt animation và transition ==========
 export const disableAnimationsOnNewDocument = async (page) => {
   await page.evaluateOnNewDocument(() => {
     document.addEventListener('DOMContentLoaded', () => {
@@ -217,37 +202,3 @@ export const disableAnimationsOnNewDocument = async (page) => {
   });
 };
 
-export const injectPageBreak = async (page) => {
-  await page.addStyleTag({
-    content: `
-      div, section, article, aside, main, header, footer, nav,
-      ul, ol, dl, table, tbody {
-        page-break-inside: auto !important;
-        break-inside: auto !important;
-      }
-      h1, h2, h3, h4, h5, h6 {
-        page-break-after: avoid !important;
-        break-after: avoid !important;
-        page-break-inside: avoid !important;
-        break-inside: avoid !important;
-      }
-      img, svg, canvas, video, figure, picture,
-      tr, thead, caption, blockquote {
-        page-break-inside: avoid !important;
-        break-inside: avoid !important;
-      }
-      p, li, dd, dt {
-        orphans: 3 !important;
-        widows: 3 !important;
-      }
-      img, svg, canvas, video, iframe, object, embed {
-        max-width: 100% !important;
-        height: auto !important;
-      }
-      pre, code {
-        white-space: pre-wrap !important;
-        word-wrap: break-word !important;
-      }
-    `,
-  });
-};

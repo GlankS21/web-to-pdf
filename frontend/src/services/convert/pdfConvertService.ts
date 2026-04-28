@@ -3,9 +3,7 @@ import type { HeaderFooterConfig, PdfSettings } from '@/types/convert'
 import { CONVERT_TIMEOUT_MS } from './errorUtils'
 
 export interface ConvertPreviewPayload {
-  previewId?: string
-  url: string
-  previewHtml?: string
+  previewId: string
   options: PdfSettings
   blockedSelectors: string[]
   headerFooter: HeaderFooterConfig

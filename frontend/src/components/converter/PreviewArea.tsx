@@ -79,6 +79,13 @@ const PreviewArea: React.FC<Props> = ({
     try {
       const doc = iframeRef.current?.contentDocument
       if (!doc) return
+      let vpMeta = doc.querySelector('meta[name="viewport"]') as HTMLMetaElement | null
+      if (!vpMeta) {
+        vpMeta = doc.createElement('meta') as HTMLMetaElement
+        vpMeta.setAttribute('name', 'viewport')
+        doc.head?.insertBefore(vpMeta, doc.head.firstChild)
+      }
+      vpMeta.setAttribute('content', `width=${printableW}, initial-scale=1`)
 
       if (!doc.getElementById('__preview_fit_guard')) {
         const style = doc.createElement('style')

@@ -12,6 +12,7 @@ const domainKey = (rawUrl) => {
   return `${hostname}/*`;
 };
 
+// ========== chuẩn hoá URL ==========
 export const toUrlPattern = (rawUrl) => {
   const { hostname, pathname } = new URL(rawUrl);
   const segments = pathname.replace(/\/$/, '').split('/');
@@ -23,6 +24,7 @@ export const toUrlPattern = (rawUrl) => {
   return hostname + segments.join('/');
 };
 
+// ========== lưu selectors và header/footer vào memory ==========
 export const setPreview = (html, ttlMs = 10 * 60_000) => {
   const previewId = Math.random().toString(36).substring(7);
   previewCache.set(previewId, html);
@@ -35,6 +37,7 @@ export const getPreviewHtml = (previewId) => previewCache.get(previewId) ?? null
 const pageCache = new Map();
 const PAGE_TTL  = 15 * 60_000;
 
+// ========== lưu cache của page đã load  ==========
 const getSessionStore = (memoryMap, sessionId) => {
   const now = Date.now();
   const existing = memoryMap.get(sessionId);
@@ -44,7 +47,6 @@ const getSessionStore = (memoryMap, sessionId) => {
   }
 
   if (existing) memoryMap.delete(sessionId);
-
   if (memoryMap.size >= MAX_SESSION_STORES) {
     let oldestKey = null;
     let oldestExp = Infinity;
@@ -62,6 +64,7 @@ const getSessionStore = (memoryMap, sessionId) => {
   return store;
 };
 
+// ========== lấy cache nếu chưa hết hạn ==========
 const peekSessionStore = (memoryMap, sessionId) => {
   const now = Date.now();
   const entry = memoryMap.get(sessionId);
@@ -73,6 +76,7 @@ const peekSessionStore = (memoryMap, sessionId) => {
   return entry.store;
 };
 
+// ========== quản lý cache của page đã load  ==========
 const evictOldestPageCache = () => {
   if (pageCache.size < MAX_CACHED_PAGES) return;
   const oldestKey = pageCache.keys().next().value;
@@ -84,6 +88,7 @@ const evictOldestPageCache = () => {
   pageCache.delete(oldestKey);
 };
 
+// ========== lưu cache của page đã load  ==========
 export const setPageCache = (previewId, browser, page, url, vpW) => {
   const existing = pageCache.get(previewId);
   if (existing) { clearTimeout(existing.timer); existing.browser.close().catch(() => {}); }
@@ -114,7 +119,6 @@ export const saveSelectors = (sessionId, url, selectors) => {
   const hostPattern = domainKey(url);
   const store = getSessionStore(selectorMemory, sessionId);
 
-  // Keep both URL-pattern and domain-level selector memory.
   store.set(pattern, [...selectors]);
 
   const existingHostSelectors = store.get(hostPattern) ?? [];
