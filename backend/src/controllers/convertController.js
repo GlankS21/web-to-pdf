@@ -80,7 +80,6 @@ const capturePageHtml = async (page, url, { log = console.log } = {}) => {
   log(`[capture] ${url}`);
   await gotoPage(page, url, { log });
 
-  // Ensure relative CSS/JS/image URLs still work when preview HTML is served from backend origin.
   await page.evaluate((baseUrl) => {
     document.querySelectorAll('base').forEach((el) => el.remove());
     const base = document.createElement('base');
@@ -88,7 +87,6 @@ const capturePageHtml = async (page, url, { log = console.log } = {}) => {
     document.head.insertBefore(base, document.head.firstChild);
   }, url).catch(() => {});
 
-  // Inline @font-face sources to avoid cross-origin font blocking inside iframe srcDoc preview.
   await page.evaluate(async () => {
     const toDataUrl = (blob) => new Promise((resolve) => {
       const reader = new FileReader();
@@ -197,15 +195,8 @@ const cleanupInactiveUi = async (page) => {
       const raf = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
       const hiddenRootSelectors = [
         '[hidden]',
-        // aria-hidden="true" intentionally excluded: Swiper/carousel sets this on
-        // non-active slides for accessibility, NOT because they're visually hidden.
-        // Truly hidden elements are caught by markPruneCandidates via display:none check.
         '[data-state="closed"]',
         '[data-open="false"]',
-        // data-expanded="false" intentionally excluded: it's set on the CONTAINER
-        // (header+body combined), not just the collapsed body. Hiding the container
-        // removes visible headers too. The collapsed body is caught by collapse-detection
-        // (rect.height===0) in markPruneCandidates.
         '.hide',
         '.hidden',
         '.r_hidden',
@@ -249,8 +240,6 @@ const cleanupInactiveUi = async (page) => {
             document.querySelectorAll(selector).forEach((target) => hide(target, 'controlled-target'));
           } catch {}
         });
-        // nextElementSibling hiding removed: too aggressive.
-        // e.g. a disabled prev-button inside <header> would hide the slider <div> after it.
       };
 
       window.dispatchEvent(new Event('resize'));
@@ -317,77 +306,68 @@ const prepareLivePageForPdf = async (page, { options = {}, blockedSelectors = []
   await waitMs(200);
 };
 
-const extractStableHtml = async (page, sourceUrl) => {
-  const fallbackBase = sourceUrl || page.url() || 'about:blank';
-  return page.evaluate((baseUrl) => {
-    const markPruneCandidates = () => {
-      const SKIP_TAGS = new Set(['style', 'link', 'meta', 'base', 'title', 'head', 'script', 'noscript', 'template']);
+const mutateLivePageForPdf = async (page, sourceUrl) => {
+  const baseUrl = sourceUrl || page.url() || 'about:blank';
+  await page.evaluate((baseUrl) => {
+    const SKIP_TAGS = new Set(['style', 'link', 'meta', 'base', 'title', 'head', 'script', 'noscript', 'template']);
 
-      document.querySelectorAll('*').forEach((node) => {
-        if (!(node instanceof HTMLElement)) return;
-        if (SKIP_TAGS.has(node.tagName.toLowerCase())) return;
-        // Skip children of already-pruned or already-cleaned elements
-        if (node.closest('[data-pdf-prune]') || node.closest('[data-pdf-cleanup]')) return;
+    document.querySelectorAll('*').forEach((node) => {
+      if (!(node instanceof HTMLElement)) return;
+      if (SKIP_TAGS.has(node.tagName.toLowerCase())) return;
+      if (node.closest('[data-pdf-prune]') || node.closest('[data-pdf-cleanup]')) return;
 
-        const style = window.getComputedStyle(node);
+      const style = window.getComputedStyle(node);
 
-        // display:none hoặc hidden attr
-        if (style.display === 'none' || node.hidden) {
-          node.setAttribute('data-pdf-prune', 'hidden');
-          return;
+      if (style.display === 'none' || node.hidden) {
+        node.setAttribute('data-pdf-prune', 'hidden');
+        return;
+      }
+      if (style.visibility === 'hidden' || style.opacity === '0') {
+        node.style.setProperty('visibility', 'hidden', 'important');
+        node.style.setProperty('opacity', '0', 'important');
+        node.style.setProperty('pointer-events', 'none', 'important');
+        return;
+      }
+
+      const rect = node.getBoundingClientRect();
+      if (
+        rect.height === 0
+        && node.scrollHeight > 0
+        && node.childElementCount > 0
+        && !style.display.startsWith('inline')
+        && style.position !== 'absolute'
+        && style.position !== 'fixed'
+      ) {
+        node.setAttribute('data-pdf-prune', 'collapsed');
+        return;
+      }
+
+      const pos = style.position;
+      const zIndex = Number.parseInt(style.zIndex || '', 10);
+      const looksOverlay = (pos === 'fixed' || pos === 'sticky')
+        && Number.isFinite(zIndex)
+        && zIndex >= 50
+        && rect.height > 40
+        && rect.width > Math.min(window.innerWidth * 0.8, 500);
+
+      if (looksOverlay) {
+        const cls = `${node.className || ''}`.toLowerCase();
+        if (/(cookie|consent|popup|modal|overlay|banner|drawer|menu)/.test(cls)) {
+          node.setAttribute('data-pdf-prune', 'overlay');
         }
-        if (style.visibility === 'hidden' || style.opacity === '0') {
-          node.style.setProperty('visibility', 'hidden', 'important');
-          node.style.setProperty('opacity', '0', 'important');
-          node.style.setProperty('pointer-events', 'none', 'important');
-          return;
-        }
+      }
+    });
 
-        const rect = node.getBoundingClientRect();
-        if (
-          rect.height === 0
-          && node.scrollHeight > 0
-          && node.childElementCount > 0
-          && !style.display.startsWith('inline')
-          && style.position !== 'absolute'
-          && style.position !== 'fixed'
-        ) {
-          node.setAttribute('data-pdf-prune', 'collapsed');
-          return;
-        }
+    // Snapshot Swiper slide widths trước khi CSS transform bị reset
+    document.querySelectorAll('.swiper-slide, .slide').forEach((slide) => {
+      if (!(slide instanceof HTMLElement) || slide.style.width) return;
+      const w = slide.getBoundingClientRect().width;
+      if (w > 0) slide.style.width = `${Math.round(w)}px`;
+    });
 
-        // Overlay/fixed elements lớn (cookie banner, modal, v.v.)
-        const pos = style.position;
-        const zIndex = Number.parseInt(style.zIndex || '', 10);
-        const looksOverlay = (pos === 'fixed' || pos === 'sticky')
-          && Number.isFinite(zIndex)
-          && zIndex >= 50
-          && rect.height > 40
-          && rect.width > Math.min(window.innerWidth * 0.8, 500);
-
-        if (looksOverlay) {
-          const cls = `${node.className || ''}`.toLowerCase();
-          if (/(cookie|consent|popup|modal|overlay|banner|drawer|menu)/.test(cls)) {
-            node.setAttribute('data-pdf-prune', 'overlay');
-          }
-        }
-      });
-    };
-
-    markPruneCandidates();
-
-    const htmlClone = document.documentElement.cloneNode(true);
-    const cloneDoc = document.implementation.createHTMLDocument('pdf-clean');
-    cloneDoc.replaceChild(htmlClone, cloneDoc.documentElement);
-
-    cloneDoc.querySelectorAll('script, noscript, template, iframe').forEach((node) => node.remove());
-    cloneDoc.querySelectorAll('[data-pdf-cleanup], [data-pdf-blocked]').forEach((node) => node.remove());
-    cloneDoc.querySelectorAll('dialog:not([open])').forEach((node) => node.remove());
-
-    // Strip href from all links to prevent clickable PDF annotations pointing to external sites
-    cloneDoc.querySelectorAll('a[href]').forEach((a) => a.removeAttribute('href'));
-
-    const collapseNode = (node) => {
+    // Collapse pruned nodes trực tiếp trên live DOM
+    document.querySelectorAll('[data-pdf-prune], [hidden], [data-state="closed"], [data-open="false"]').forEach((node) => {
+      if (!(node instanceof HTMLElement)) return;
       node.style.setProperty('visibility', 'hidden', 'important');
       node.style.setProperty('height', '0', 'important');
       node.style.setProperty('min-height', '0', 'important');
@@ -397,108 +377,56 @@ const extractStableHtml = async (page, sourceUrl) => {
       node.style.setProperty('padding-bottom', '0', 'important');
       node.style.setProperty('margin-top', '0', 'important');
       node.style.setProperty('margin-bottom', '0', 'important');
-    };
-    cloneDoc.querySelectorAll(
-      '[data-pdf-prune], [hidden], [data-state="closed"], [data-open="false"]'
-    ).forEach((node) => {
-      if (!(node instanceof HTMLElement)) return;
-      collapseNode(node);
       node.removeAttribute('hidden');
     });
 
-    cloneDoc.querySelectorAll('*').forEach((el) => {
-      [...el.attributes].forEach((attr) => {
-        if (/^on/i.test(attr.name)) el.removeAttribute(attr.name);
-      });
+    document.querySelectorAll('script, noscript, template, iframe').forEach((n) => n.remove());
+    document.querySelectorAll('[data-pdf-cleanup], [data-pdf-blocked]').forEach((n) => n.remove());
+    document.querySelectorAll('dialog:not([open])').forEach((n) => n.remove());
+    document.querySelectorAll('a[href]').forEach((a) => a.removeAttribute('href'));
+    document.querySelectorAll('*').forEach((el) => {
+      [...el.attributes].forEach((attr) => { if (/^on/i.test(attr.name)) el.removeAttribute(attr.name); });
     });
 
-    cloneDoc.querySelectorAll('base').forEach((node) => node.remove());
-
-    // Ensure <head> exists (some pages may not have one)
-    if (!cloneDoc.head) {
-      const head = cloneDoc.createElement('head');
-      cloneDoc.documentElement.insertBefore(head, cloneDoc.documentElement.firstChild);
+    document.querySelectorAll('base').forEach((n) => n.remove());
+    if (document.head) {
+      const base = document.createElement('base');
+      base.href = baseUrl;
+      document.head.insertBefore(base, document.head.firstChild);
     }
+  }, baseUrl);
 
-    const base = cloneDoc.createElement('base');
-    base.href = baseUrl;
-    cloneDoc.head.insertBefore(base, cloneDoc.head.firstChild);
-
-    const layoutFixStyle = cloneDoc.createElement('style');
-    layoutFixStyle.id = '__pdf_clean_layout_fix__';
-    layoutFixStyle.textContent = `
-      [data-pdf-cleanup],
-      [data-pdf-blocked] { display: none !important; }
-      [data-pdf-prune],
-      [hidden],
-      [data-state="closed"],
-      [data-open="false"] {
-        visibility: hidden !important;
-        height: 0 !important;
-        min-height: 0 !important;
-        max-height: 0 !important;
-        overflow: hidden !important;
-        padding-top: 0 !important;
-        padding-bottom: 0 !important;
-        margin-top: 0 !important;
-        margin-bottom: 0 !important;
-      }
-      .t-popup, .burger, .burger-content { display: none !important; }
-      .swiper-wrapper, .slider-wrapper {
-        transform: none !important;
-        transition: none !important;
-        flex-wrap: wrap !important;
-        height: auto !important;
-        will-change: auto !important;
-      }
-      .swiper-slide, .slide {
-        flex-shrink: 0;
-        margin-bottom: 12px !important;
-      }
-      .swiper, .swiper-container, .slider {
-        overflow: visible !important;
-        height: auto !important;
-      }
-      [style*="position: fixed"],
-      [style*="position:fixed"],
-      [style*="position: sticky"],
-      [style*="position:sticky"] {
-        position: static !important;
-        inset: auto !important;
-      }
-      html, body {
-        overflow: visible !important;
-        background: white !important;
-        margin: 0 !important;
-        padding: 0 !important;
-      }
-    `;
-    cloneDoc.head.appendChild(layoutFixStyle);
-
-    return `<!doctype html>\n${cloneDoc.documentElement.outerHTML}`;
-  }, fallbackBase);
+  await page.addStyleTag({ content: `
+    [data-pdf-cleanup], [data-pdf-blocked] { display: none !important; }
+    [data-pdf-prune], [hidden], [data-state="closed"], [data-open="false"] {
+      visibility: hidden !important;
+      height: 0 !important; min-height: 0 !important; max-height: 0 !important;
+      overflow: hidden !important;
+      padding-top: 0 !important; padding-bottom: 0 !important;
+      margin-top: 0 !important; margin-bottom: 0 !important;
+    }
+    .t-popup, .burger, .burger-content { display: none !important; }
+    .swiper-wrapper, .slider-wrapper {
+      transform: none !important; transition: none !important;
+      flex-wrap: wrap !important; height: auto !important; will-change: auto !important;
+    }
+    .swiper-slide, .slide { flex-shrink: 0; margin-bottom: 12px !important; }
+    .swiper, .swiper-container, .slider { overflow: visible !important; height: auto !important; }
+    [style*="position: fixed"], [style*="position:fixed"],
+    [style*="position: sticky"], [style*="position:sticky"] {
+      position: static !important; inset: auto !important;
+    }
+    html, body {
+      overflow: visible !important; background: white !important;
+      margin: 0 !important; padding: 0 !important;
+    }
+  ` }).catch(() => {});
 };
 
-const renderPdfFromCleanHtml = async (browser, cleanHtml, { options = {}, hfConfig } = {}) => {
-  // Check browser is connected before creating new page
-  if (!browser?.isConnected?.()) {
-    throw new Error('Browser not connected when creating page for PDF rendering');
-  }
-
-  const cleanPage = await createPage(browser, { viewport: resolveViewport(options) });
-  try {
-    await cleanPage.setContent(cleanHtml, { waitUntil: 'load', timeout: 60_000 });
-    await cleanPage.emulateMediaType('screen');
-    await waitForImages(cleanPage);
-    await cleanPage.evaluate(() => document.fonts?.ready || Promise.resolve()).catch(() => {});
-    await waitMs(120);
-
-    const pdfOptions = buildPdfOptions(options, hfConfig);
-    const buf = await cleanPage.pdf(pdfOptions);
-    return buf;
-  } finally {
-    await cleanPage.close().catch(() => {});
-  }
+const renderPdfFromLivePage = async (page, { options = {}, hfConfig } = {}) => {
+  await page.evaluate(() => document.fonts?.ready || Promise.resolve()).catch(() => {});
+  await waitMs(120);
+  return page.pdf(buildPdfOptions(options, hfConfig));
 };
 
 // ========== Log tiến trình cho iframe ==========
@@ -624,8 +552,8 @@ export const convertPreview = async (req, res) => {
     const renderOptions = { ...options, viewportWidth: cachedVpW };
 
     await prepareLivePageForPdf(livePage, { options: renderOptions, blockedSelectors: effectiveBlockedSelectors });
-    const cleanHtml = await extractStableHtml(livePage, sourceUrl);
-    const pdfBuffer = await renderPdfFromCleanHtml(browser, cleanHtml, { options: renderOptions, hfConfig });
+    await mutateLivePageForPdf(livePage, sourceUrl);
+    const pdfBuffer = await renderPdfFromLivePage(livePage, { options: renderOptions, hfConfig });
 
     await removePageCache(previewId);
     if (sessionId && sourceUrl && effectiveBlockedSelectors.length > 0) {
