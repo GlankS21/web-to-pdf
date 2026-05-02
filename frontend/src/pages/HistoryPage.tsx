@@ -9,7 +9,7 @@ import type { HistoryItem } from '../types/convert'
 const TYPE_LABEL: Record<HistoryItem['type'], string> = {
   'url-to-pdf':   'URL → PDF',
   'html-to-pdf':  'HTML → PDF',
-  'url-to-image': 'URL → Image',
+  'url-to-image': 'URL → Изображение',
 }
 
 const TYPE_CLASS: Record<HistoryItem['type'], string> = {
@@ -40,7 +40,7 @@ const HistoryPage: React.FC = () => {
     try {
       setItems(await historyService.getHistory())
     } catch {
-      setError('Failed to load history')
+      setError('Не удалось загрузить историю')
     } finally {
       setLoading(false)
     }
@@ -50,7 +50,7 @@ const HistoryPage: React.FC = () => {
     try {
       await historyService.downloadItem(item._id, item.filename)
     } catch {
-      alert('Download failed')
+      alert('Ошибка скачивания')
     }
   }
 
@@ -58,8 +58,8 @@ const HistoryPage: React.FC = () => {
 
   const formatDate = (iso: string) => {
     const d = new Date(iso)
-    return d.toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' }) +
-      ' ' + d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false })
+    return d.toLocaleDateString('ru-RU', { day: '2-digit', month: 'short', year: 'numeric' }) +
+      ' ' + d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', hour12: false })
   }
 
   return (
@@ -75,8 +75,8 @@ const HistoryPage: React.FC = () => {
                   <IcoHistory />
                 </div>
                 <div>
-                  <div className="hs-card-title">Conversion history</div>
-                  <div className="hs-card-sub">{items.length > 0 ? `${items.length} conversion${items.length !== 1 ? 's' : ''}` : 'All your past conversions'}</div>
+                  <div className="hs-card-title">История конвертаций</div>
+                  <div className="hs-card-sub">{items.length > 0 ? `${items.length} конвертац${items.length !== 1 ? 'ий' : 'ия'}` : 'Все ваши прошлые конвертации'}</div>
                 </div>
               </div>
             </div>
@@ -88,7 +88,7 @@ const HistoryPage: React.FC = () => {
                   className={`hs-filter ${filter === f ? 'active' : ''}`}
                   onClick={() => setFilter(f)}
                 >
-                  {f === 'all' ? 'All' : TYPE_LABEL[f as HistoryItem['type']]}
+                  {f === 'all' ? 'Все' : TYPE_LABEL[f as HistoryItem['type']]}
                 </button>
               ))}
             </div>
@@ -97,7 +97,7 @@ const HistoryPage: React.FC = () => {
           {error && (
             <div className="hs-error-bar">
               <span className="hs-error-msg">⚠ {error}</span>
-              <button className="btn-sm" onClick={fetchHistory}>Retry</button>
+              <button className="btn-sm" onClick={fetchHistory}>Повторить</button>
             </div>
           )}
 
@@ -113,12 +113,12 @@ const HistoryPage: React.FC = () => {
                     <td className="hs-empty-td" colSpan={5}>
                       <AlertCircle size={40} strokeWidth={1.5} style={{ opacity:0.15, marginBottom:12 }} />
                       <div className="hs-empty-title">
-                        {filter === 'all' ? 'No conversions yet' : `No ${TYPE_LABEL[filter as HistoryItem['type']]} conversions`}
+                        {filter === 'all' ? 'Пока нет конвертаций' : `Нет конвертаций типа ${TYPE_LABEL[filter as HistoryItem['type']]}`}
                       </div>
                       <div className="hs-empty-sub">
                         {filter === 'all'
-                          ? 'Start converting to see your history here'
-                          : 'Try a different filter or start a new conversion'}
+                          ? 'Начните конвертацию, и история появится здесь'
+                          : 'Попробуйте другой фильтр или запустите новую конвертацию'}
                       </div>
                     </td>
                   </tr>
@@ -128,10 +128,10 @@ const HistoryPage: React.FC = () => {
               <table className="hs-table">
                 <thead>
                   <tr>
-                    <th>Type</th>
-                    <th>File</th>
-                    <th>Source</th>
-                    <th>Date</th>
+                    <th>Тип</th>
+                    <th>Файл</th>
+                    <th>Источник</th>
+                    <th>Дата</th>
                     <th style={{ width:80 }}></th>
                   </tr>
                 </thead>
@@ -154,7 +154,7 @@ const HistoryPage: React.FC = () => {
                       <td><span className="hs-date">{formatDate(item.createdAt)}</span></td>
                       <td>
                         <button className="btn-primary" onClick={() => handleDownload(item)} style={{ gap:5 }}>
-                          <IcoDownload /> Download
+                          <IcoDownload /> Скачать
                         </button>
                       </td>
                     </tr>

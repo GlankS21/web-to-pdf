@@ -8,7 +8,7 @@ interface Props {
   items: FaqItem[]
 }
 
-const FaqSection: React.FC<Props> = ({ title = 'Frequently asked questions', items }) => {
+const FaqSection: React.FC<Props> = ({ title = 'Часто задаваемые вопросы', items }) => {
   const [open, setOpen] = useState<number | null>(null)
 
   return (

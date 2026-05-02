@@ -40,7 +40,7 @@ export function useUrlToImage() {
 
   const withSlowNotice = async <T>(label: string, action: () => Promise<T>): Promise<T> => {
     const timerId = window.setTimeout(() => {
-      showToast(`${label} is taking longer than usual. Please wait...`)
+      showToast(`${label} занимает больше времени, чем обычно. Пожалуйста, подождите...`)
     }, CONVERT_SLOW_WARNING_MS)
 
     try {
@@ -101,15 +101,15 @@ export function useUrlToImage() {
         // selector suggestion is best-effort only
       }
 
-      const id = await withSlowNotice('Preview loading', () =>
+      const id = await withSlowNotice('Загрузка предпросмотра', () =>
         sharedConvertService.streamPreview(result.url, options.width || 1600, msg => setLogs(prev => [...prev, msg])),
       )
       if (id) {
         const html = await sharedConvertService.getPreviewHtml(id)
-        setPreviewId(id); setPreviewHtml(html); showToast('Preview loaded')
+        setPreviewId(id); setPreviewHtml(html); showToast('Предпросмотр загружен')
       }
     } catch (error) {
-      showToast(getConvertErrorMessage(error, 'Failed to load preview'), 'err')
+      showToast(getConvertErrorMessage(error, 'Не удалось загрузить предпросмотр'), 'err')
     }
     finally { setLoading(null) }
   }
@@ -137,11 +137,11 @@ export function useUrlToImage() {
       } else {
         payload = { url: result.ok ? result.url : url, options, blockedSelectors: mergedBlockedSelectors }
       }
-      const blob = await withSlowNotice('Image capture', () => imageConvertService.convertUrlToImage(payload))
+      const blob = await withSlowNotice('Захват изображения', () => imageConvertService.convertUrlToImage(payload))
       setImageBlob(blob); setImageUrl(URL.createObjectURL(blob)); setPreviewHtml(null); setPreviewId(null)
-      showToast('Screenshot captured')
+      showToast('Скриншот создан')
     } catch (error) {
-      showToast(getConvertErrorMessage(error, 'Capture failed'), 'err')
+      showToast(getConvertErrorMessage(error, 'Не удалось выполнить захват'), 'err')
     }
     finally { setLoading(null) }
   }
@@ -150,7 +150,7 @@ export function useUrlToImage() {
     if (!imageBlob) return
     const a = document.createElement('a')
     a.href = URL.createObjectURL(imageBlob)
-    a.download = sanitizeFilename(options.filename) || `screenshot.${options.format}`
+    a.download = sanitizeFilename(options.filename) || `скриншот.${options.format}`
     a.click()
   }
 

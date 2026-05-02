@@ -19,7 +19,7 @@ const UploadHTML: React.FC<Props> = ({
   <>
     {mode === 'paste' ? (
       <div className="content-input-area">
-        <textarea className="content-textarea" value={htmlContent} onChange={e => onContentChange(e.target.value)} placeholder="Paste or type your HTML code here..." spellCheck={false}/>
+        <textarea className="content-textarea" value={htmlContent} onChange={e => onContentChange(e.target.value)} placeholder="Вставьте или введите HTML-код здесь..." spellCheck={false}/>
       </div>
     ) : (
       <label className="content-upload-zone">
@@ -30,8 +30,8 @@ const UploadHTML: React.FC<Props> = ({
               <p className="desc">✓ {fileName}</p>
             ) : (
               <>
-                <strong>Click to upload</strong> or drag & drop<br />
-                <p className="desc">.html or .htm — max 5 MB</p>
+                <strong>Нажмите для загрузки</strong> или перетащите файл<br />
+                <p className="desc">.html или .htm — максимум 5 МБ</p>
               </>
             )}
           </p>

@@ -16,10 +16,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       set({ loading: true });
       await authService.signUp(username, password, email, firstName, lastName);
-      toast.success("Registered successfully! You will be redirected to the login page");
+      toast.success("Регистрация прошла успешно! Вы будете перенаправлены на страницу входа");
     } catch (error) {
       console.error(error);
-      toast.error("Registration failed");
+      toast.error("Ошибка регистрации");
     } finally {
       set({ loading: false });
     }
@@ -31,10 +31,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const { accessToken } = await authService.signIn(username, password);
       get().setAccessToken(accessToken);
       await get().fetchMe();
-      toast.success("Welcome back!");
+      toast.success("С возвращением!");
     } catch (error) {
       console.error(error);
-      toast.error("Login failed!");
+      toast.error("Ошибка входа!");
     } finally {
       set({ loading: false });
     }
@@ -46,10 +46,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const { accessToken } = await authService.googleSignIn(credential);
       get().setAccessToken(accessToken);
       await get().fetchMe();
-      toast.success("Welcome!");
+      toast.success("Добро пожаловать!");
     } catch (error) {
       console.error(error);
-      toast.error("Google login failed!");
+      toast.error("Ошибка входа через Google!");
     } finally {
       set({ loading: false });
     }
@@ -59,10 +59,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       get().clearState();
       await authService.signOut();
-      toast.success("Sign out successfully!");
+      toast.success("Вы успешно вышли из аккаунта!");
     } catch (error) {
       console.error(error);
-      toast.error("There was an error logging out. Please try again!");
+      toast.error("Произошла ошибка при выходе. Пожалуйста, попробуйте снова!");
     }
   },
 
@@ -87,10 +87,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       set({ loading: true });
       await authService.forgotPassword(email);
-      toast.success("The password reset link has been sent!");
+      toast.success("Ссылка для сброса пароля отправлена!");
     } catch (error) {
       console.error(error);
-      toast.error("An error occurred. Please try again!");
+      toast.error("Произошла ошибка. Пожалуйста, попробуйте снова!");
     } finally {
       set({ loading: false });
     }
@@ -100,11 +100,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       set({ loading: true });
       await authService.resetPassword(token, password);
-      toast.success("Password reset successful! Please log in again.");
+      toast.success("Пароль успешно сброшен! Пожалуйста, войдите снова.");
       return true;
     } catch (error) {
       console.error(error);
-      toast.error("The password reset link is invalid or has expired!");
+      toast.error("Ссылка для сброса пароля недействительна или срок ее действия истек!");
       return false;
     } finally {
       set({ loading: false });
@@ -119,7 +119,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     } catch (error) {
       console.error(error);
       set({ user: null, accessToken: null });
-      toast.error("There was an error retrieving user information. Please try again!");
+      toast.error("Произошла ошибка при получении данных пользователя. Пожалуйста, попробуйте снова!");
     } finally {
       set({ loading: false });
     }

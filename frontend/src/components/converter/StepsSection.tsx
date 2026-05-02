@@ -7,7 +7,7 @@ interface Props {
   steps: Step[]
 }
 
-const StepsSection: React.FC<Props> = ({ title = 'How it works', steps }) => (
+const StepsSection: React.FC<Props> = ({ title = 'Как это работает', steps }) => (
   <section className="content-steps">
     <h2>{title}</h2>
     <div className="content-steps-grid">

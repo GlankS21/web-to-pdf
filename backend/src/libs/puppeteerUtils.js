@@ -144,26 +144,10 @@ export const loadPage = async (page, url, { timeout = 60_000, fast = false, log 
   const _log = (msg) => { console.log(msg); log?.(msg); };
 
   await page.setRequestInterception(true);
-  const pendingTimers = new Map();
-  const handled = new WeakSet();
   page.on('request', req => {
     if (shouldBlock(req.url())) { req.abort(); return; }
     req.continue();
-    const timer = setTimeout(() => {
-      if (!handled.has(req)) {
-        handled.add(req);
-        req.abort().catch(() => {});
-      }
-    }, 8_000);
-    pendingTimers.set(req, timer);
   });
-  const onDone = req => {
-    handled.add(req);
-    const t = pendingTimers.get(req);
-    if (t) { clearTimeout(t); pendingTimers.delete(req); }
-  };
-  page.on('requestfinished', onDone);
-  page.on('requestfailed', onDone);
 
   try {
     await page.goto(url, { waitUntil: fast ? 'load' : 'networkidle2', timeout: fast ? 25_000 : timeout });

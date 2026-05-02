@@ -9,10 +9,10 @@ interface NavBarProps {
 }
 
 const LINKS: { label: string; href: string; key: NavPage }[] = [
-  { label: 'Webpage to PDF',   href: '/',          key: 'url-pdf'  },
-  { label: 'Webpage to Image', href: '/webtoimg',  key: 'url-img'  },
-  { label: 'HTML to PDF',      href: '/htmltopdf', key: 'html-pdf' },
-  { label: 'About',            href: '/about',     key: 'about'    },
+  { label: 'Веб-страница в PDF',         href: '/',          key: 'url-pdf'  },
+  { label: 'Веб-страница в изображение', href: '/webtoimg',  key: 'url-img'  },
+  { label: 'HTML в PDF',                 href: '/htmltopdf', key: 'html-pdf' },
+  { label: 'О проекте',                  href: '/about',     key: 'about'    },
 ]
 
 const NavBar: React.FC<NavBarProps> = ({ active }) => {

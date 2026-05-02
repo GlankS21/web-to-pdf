@@ -14,18 +14,18 @@ const HtmlToPDF: React.FC<HtmlToPDFProps> = ({
   onModeChange, onConvert,
 }) => (
   <div className="content-hero">
-    <h1>Convert HTML<br />to a PDF document</h1>
-    <p>Paste or upload HTML markup and convert it to a professional PDF in seconds.</p>
+    <h1>Преобразуйте HTML<br />в PDF-документ</h1>
+    <p>Вставьте или загрузите HTML-разметку и получите профессиональный PDF за секунды.</p>
     <div className="content-input">
       <button className={`btn-secondary ${mode === 'paste' ? 'active' : ''}`} onClick={() => onModeChange('paste')}>
-        Paste HTML
+        Вставить HTML
       </button>
       <button className={`btn-secondary ${mode === 'upload' ? 'active' : ''}`} onClick={() => onModeChange('upload')}>
-        Upload File
+        Загрузить файл
       </button>
       <button className="btn-primary" onClick={onConvert} disabled={loading || !htmlContent.trim()}>
         {loading ? <span className="app-spinner" /> : <Download size={14} strokeWidth={1.5} />}
-        {loading ? 'Generating…' : 'Export PDF'}
+        {loading ? 'Генерация…' : 'Экспорт PDF'}
       </button>
     </div>
   </div>

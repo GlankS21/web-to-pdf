@@ -18,82 +18,82 @@ const PrivacyPolicyPage: React.FC = () => {
     <div style={s.page}>
       <NavBar />
       <main style={s.main}>
-        <h1 style={s.title}>Privacy Policy</h1>
+        <h1 style={s.title}>Политика конфиденциальности</h1>
 
         <section style={s.section}>
-          <h2 style={s.heading}>1. Introduction</h2>
+          <h2 style={s.heading}>1. Введение</h2>
           <p style={s.paragraph}>
-            We are committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our website and services.
+            Мы стремимся защищать вашу конфиденциальность. В этой Политике конфиденциальности объясняется, как мы собираем, используем, раскрываем и защищаем ваши данные при использовании нашего сайта и сервисов.
           </p>
         </section>
 
         <section style={s.section}>
-          <h2 style={s.heading}>2. Information We Collect</h2>
-          <p style={s.paragraph}>We collect information from you in several ways:</p>
+          <h2 style={s.heading}>2. Какие данные мы собираем</h2>
+          <p style={s.paragraph}>Мы можем собирать данные следующими способами:</p>
           <ul style={s.list}>
-            <li style={s.listItem}><strong>Account Information:</strong> When you register, we collect your username, email address, and password</li>
-            <li style={s.listItem}><strong>Usage Information:</strong> We collect information about the files you convert, URLs you provide, and conversion history</li>
-            <li style={s.listItem}><strong>Device Information:</strong> We collect information about your device, browser type, and IP address</li>
-            <li style={s.listItem}><strong>Cookies:</strong> We use cookies and similar tracking technologies to enhance your experience</li>
+            <li style={s.listItem}><strong>Данные аккаунта:</strong> При регистрации мы собираем имя пользователя, email и пароль</li>
+            <li style={s.listItem}><strong>Данные использования:</strong> Мы собираем информацию о конвертируемых файлах, указанных URL и истории конвертаций</li>
+            <li style={s.listItem}><strong>Данные устройства:</strong> Мы собираем информацию об устройстве, типе браузера и IP-адресе</li>
+            <li style={s.listItem}><strong>Cookies:</strong> Мы используем cookies и похожие технологии для улучшения пользовательского опыта</li>
           </ul>
         </section>
 
         <section style={s.section}>
-          <h2 style={s.heading}>3. How We Use Your Information</h2>
-          <p style={s.paragraph}>We use the information we collect for:</p>
+          <h2 style={s.heading}>3. Как мы используем данные</h2>
+          <p style={s.paragraph}>Собранные данные используются для:</p>
           <ul style={s.list}>
-            <li style={s.listItem}>Providing and maintaining our services</li>
-            <li style={s.listItem}>Processing your conversions and managing your account</li>
-            <li style={s.listItem}>Sending you service-related announcements and updates</li>
-            <li style={s.listItem}>Responding to your inquiries and customer support requests</li>
-            <li style={s.listItem}>Improving and analyzing our services</li>
-            <li style={s.listItem}>Preventing fraud and ensuring security</li>
+            <li style={s.listItem}>Предоставления и поддержки наших сервисов</li>
+            <li style={s.listItem}>Обработки ваших конвертаций и управления аккаунтом</li>
+            <li style={s.listItem}>Отправки уведомлений и обновлений, связанных с сервисом</li>
+            <li style={s.listItem}>Ответов на запросы и обращения в поддержку</li>
+            <li style={s.listItem}>Улучшения и анализа качества сервиса</li>
+            <li style={s.listItem}>Предотвращения мошенничества и обеспечения безопасности</li>
           </ul>
         </section>
 
         <section style={s.section}>
-          <h2 style={s.heading}>4. Data Security</h2>
+          <h2 style={s.heading}>4. Безопасность данных</h2>
           <p style={s.paragraph}>
-            We implement appropriate technical and organizational measures to protect your personal information against unauthorized access, alteration, disclosure, or destruction. However, no method of transmission over the Internet is 100% secure, and we cannot guarantee absolute security.
+            Мы применяем технические и организационные меры для защиты персональных данных от несанкционированного доступа, изменения, раскрытия или уничтожения. Однако передача данных через интернет не может быть абсолютно безопасной.
           </p>
         </section>
 
         <section style={s.section}>
-          <h2 style={s.heading}>5. File Handling</h2>
+          <h2 style={s.heading}>5. Обработка файлов</h2>
           <p style={s.paragraph}>
-            Files you upload for conversion are processed securely and are automatically deleted after 7 days. We do not store or share your files with third parties unless required by law.
+            Файлы, загруженные для конвертации, обрабатываются безопасно и автоматически удаляются через 7 дней. Мы не храним и не передаем ваши файлы третьим лицам, кроме случаев, предусмотренных законом.
           </p>
         </section>
 
         <section style={s.section}>
-          <h2 style={s.heading}>6. Third-Party Services</h2>
+          <h2 style={s.heading}>6. Сторонние сервисы</h2>
           <p style={s.paragraph}>
-            We may use third-party services such as Google Authentication for your convenience. These services have their own privacy policies, and we encourage you to review them.
+            Для удобства мы можем использовать сторонние сервисы, например Google Authentication. У этих сервисов есть собственные политики конфиденциальности, рекомендуем ознакомиться с ними.
           </p>
         </section>
 
         <section style={s.section}>
-          <h2 style={s.heading}>7. Your Rights</h2>
-          <p style={s.paragraph}>You have the right to:</p>
+          <h2 style={s.heading}>7. Ваши права</h2>
+          <p style={s.paragraph}>Вы имеете право:</p>
           <ul style={s.list}>
-            <li style={s.listItem}>Access the personal information we hold about you</li>
-            <li style={s.listItem}>Request correction of inaccurate information</li>
-            <li style={s.listItem}>Request deletion of your account and associated data</li>
-            <li style={s.listItem}>Opt-out of promotional communications</li>
+            <li style={s.listItem}>Получить доступ к персональным данным, которые мы храним</li>
+            <li style={s.listItem}>Запросить исправление неточной информации</li>
+            <li style={s.listItem}>Запросить удаление аккаунта и связанных данных</li>
+            <li style={s.listItem}>Отказаться от рекламных рассылок</li>
           </ul>
         </section>
 
         <section style={s.section}>
-          <h2 style={s.heading}>8. Contact Us</h2>
+          <h2 style={s.heading}>8. Свяжитесь с нами</h2>
           <p style={s.paragraph}>
-            If you have any questions about this Privacy Policy or our privacy practices, please contact us through the website's contact form.
+            Если у вас есть вопросы по этой Политике конфиденциальности или обработке данных, свяжитесь с нами через форму обратной связи на сайте.
           </p>
         </section>
 
         <section style={s.section}>
-          <h2 style={s.heading}>9. Changes to This Policy</h2>
+          <h2 style={s.heading}>9. Изменения политики</h2>
           <p style={s.paragraph}>
-            We may update this Privacy Policy from time to time. We will notify you of any changes by posting the new Privacy Policy on this page and updating the "Last Updated" date.
+            Мы можем периодически обновлять эту Политику конфиденциальности. Об изменениях будет сообщено путем публикации новой версии на этой странице.
           </p>
         </section>
       </main>

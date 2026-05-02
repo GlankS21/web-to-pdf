@@ -3,7 +3,7 @@ import path from 'path';
 import crypto from 'crypto';
 import { withBrowser, gotoPage } from '../libs/puppeteerUtils.js';
 import { saveHistory, UPLOADS_DIR } from '../libs/fileutils.js';
-import { MOBILE_UA, MOBILE_VP, disableAnimationsOnNewDocument } from '../libs/pdfUtils.js';
+
 import { getPageCache, saveSelectors } from '../libs/convertmemory.js';
 
 const MIME = { png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp' };
@@ -81,7 +81,6 @@ export const urlToImage = async (req, res) => {
         await page.emulateMediaType('screen');
         await page.setContent(html, { waitUntil: 'networkidle2', timeout: 60_000 });
       } else {
-        await disableAnimationsOnNewDocument(page);
         await page.setExtraHTTPHeaders({
           'Accept-Language': 'en-US,en;q=0.9',
           Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',

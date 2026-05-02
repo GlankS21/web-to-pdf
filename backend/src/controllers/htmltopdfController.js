@@ -4,7 +4,7 @@ import { withBrowser } from '../libs/puppeteerUtils.js';
 import { saveHistory, UPLOADS_DIR } from '../libs/fileutils.js';
 import { saveSelectors, saveHeaderFooter } from '../libs/convertmemory.js';
 import { buildHeaderTemplate, buildFooterTemplate } from '../libs/pdftemplates.js';
-import { removeBlankPages, waitForImages, MOBILE_H, MM_TO_PX, PAPER_W, PAPER_H } from '../libs/pdfUtils.js';
+import { MOBILE_H, MM_TO_PX, PAPER_W, PAPER_H } from '../libs/pdfUtils.js';
 
 export const htmlToPdf = async (req, res) => {
   const { html, options = {}, headerFooter, blockedSelectors, sourceUrl } = req.body;
@@ -26,7 +26,6 @@ export const htmlToPdf = async (req, res) => {
       await page.setViewport({ width: printableW, height: MOBILE_H });
       await page.emulateMediaType('screen');
       await page.setContent(html, { waitUntil: 'load' });
-      await waitForImages(page);
 
       const raw = await page.pdf({
         format, landscape,
@@ -37,7 +36,7 @@ export const htmlToPdf = async (req, res) => {
         printBackground: true,
       });
 
-      return options.pageBreak ? removeBlankPages(raw) : raw;
+      return raw;
     });
 
     const sessionId = req.cookies?.sessionId;

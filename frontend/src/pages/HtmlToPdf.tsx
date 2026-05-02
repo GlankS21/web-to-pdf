@@ -9,17 +9,17 @@ import FaqSection from '../components/converter/FaqSection'
 import { useHtmlToPdf } from '../hooks/useHtmlToPdf'
 
 const STEPS = [
-  { num: '01', title: 'Input HTML', desc: 'Paste your HTML code directly or upload an HTML file. You can also embed CSS and JavaScript.' },
-  { num: '02', title: 'Configure PDF', desc: 'Set page size, margins, orientation, and add headers/footers if needed.' },
-  { num: '03', title: 'Add media', desc: 'Upload images or insert them inline in your HTML. Embed fonts and assets as needed.' },
-  { num: '04', title: 'Generate PDF', desc: 'Click "Generate" and download your PDF. See the preview before saving.' },
+  { num: '01', title: 'Введите HTML', desc: 'Вставьте HTML-код напрямую или загрузите HTML-файл. Также можно использовать CSS и JavaScript.' },
+  { num: '02', title: 'Настройте PDF', desc: 'Задайте размер страницы, поля, ориентацию и добавьте колонтитулы при необходимости.' },
+  { num: '03', title: 'Добавьте медиа', desc: 'Загрузите изображения или вставьте их прямо в HTML. При необходимости подключите шрифты и ресурсы.' },
+  { num: '04', title: 'Сгенерируйте PDF', desc: 'Нажмите «Экспорт PDF» и скачайте файл. Перед сохранением можно посмотреть предпросмотр.' },
 ]
 
 const FAQ = [
-  { q: 'Can I use CSS styling in my HTML?', a: 'Yes! Inline CSS and <style> tags are fully supported. External stylesheets work if you provide complete URLs.' },
-  { q: 'Do headers and footers support custom HTML?', a: 'Yes, headers and footers accept HTML content. You can add page numbers using {page} and total pages using {pageCount}.' },
-  { q: 'What about JavaScript code in the HTML?', a: 'JavaScript runs during PDF generation. Make sure your scripts don\'t require user interaction or external APIs.' },
-  { q: 'Can I embed images in the PDF?', a: 'Yes! Use base64-encoded data URLs or upload image files. All common formats (PNG, JPEG, WebP) are supported.' },
+  { q: 'Можно ли использовать CSS в HTML?', a: 'Да. Встроенный CSS и теги <style> полностью поддерживаются. Внешние таблицы стилей работают при указании полных URL.' },
+  { q: 'Поддерживаются ли пользовательские колонтитулы с HTML?', a: 'Да, верхний и нижний колонтитулы принимают HTML-контент. Можно вставлять номера страниц через {page} и общее число страниц через {pageCount}.' },
+  { q: 'Что насчёт JavaScript в HTML?', a: 'JavaScript выполняется во время генерации PDF. Убедитесь, что скрипты не требуют взаимодействия с пользователем или внешних API.' },
+  { q: 'Можно ли встроить изображения в PDF?', a: 'Да. Используйте data URL в base64 или загружайте файлы изображений. Поддерживаются распространённые форматы (PNG, JPEG, WebP).' },
 ]
 
 const HtmlToPdfPage: React.FC = () => {
@@ -49,10 +49,10 @@ const HtmlToPdfPage: React.FC = () => {
           {pdfPreview && (
             <>
               <button className="btn-primary" style={{ padding: '6px 14px' }} onClick={handleDownloadPdf}>
-                <Download size={14} strokeWidth={1.5} /> Download PDF
+                <Download size={14} strokeWidth={1.5} /> Скачать PDF
               </button>
               <button className="btn-secondary" style={{ padding: '6px 14px' }} onClick={() => setPdfPreview(null)}>
-                Edit HTML
+                Редактировать HTML
               </button>
             </>
           )}
@@ -61,7 +61,7 @@ const HtmlToPdfPage: React.FC = () => {
         {pdfPreview && (
           <div className="tool-status">
             <span className="tool-status-dot active" />
-            PDF generated — click Download to save
+            PDF сгенерирован — нажмите «Скачать» для сохранения
           </div>
         )}
 
@@ -89,7 +89,7 @@ const HtmlToPdfPage: React.FC = () => {
                   overflow: 'hidden'
                 }}>
                   <div style={{ fontSize: '12px', color: '#71717A', marginBottom: '8px', fontWeight: '500' }}>
-                    Page Preview (A4 with margins)
+                    Предпросмотр страницы (A4 с полями)
                   </div>
                   <div style={{
                     flex: 1,
@@ -154,7 +154,7 @@ const HtmlToPdfPage: React.FC = () => {
 
   const bottomSections = (
     <>
-      <StepsSection title="Convert HTML to PDF in 4 steps" steps={STEPS} />
+      <StepsSection title="Преобразование HTML в PDF за 4 шага" steps={STEPS} />
       <FaqSection items={FAQ} />
     </>
   )

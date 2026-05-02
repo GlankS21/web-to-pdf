@@ -23,77 +23,77 @@ const AboutPage: React.FC = () => {
     <div style={s.page}>
       <NavBar active="about" />
       <main style={s.main}>
-        <h1 style={s.title}>About Us</h1>
+        <h1 style={s.title}>О нас</h1>
 
         <section style={s.section}>
-          <h2 style={s.heading}>Who We Are</h2>
+          <h2 style={s.heading}>Кто мы</h2>
           <p style={s.paragraph}>
-            We are a dedicated team committed to providing fast, reliable, and user-friendly file conversion services. Our mission is to simplify the process of converting web content and documents into various formats, making it accessible to everyone.
+            Мы команда, которая делает сервисы конвертации быстрыми, надежными и удобными. Наша цель - упростить преобразование веб-контента и документов в разные форматы, чтобы это было доступно каждому.
           </p>
         </section>
 
         <section style={s.section}>
-          <h2 style={s.heading}>What We Do</h2>
+          <h2 style={s.heading}>Что мы делаем</h2>
           <p style={s.paragraph}>
-            Our platform offers three powerful conversion services:
+            Наша платформа предлагает три основных сервиса конвертации:
           </p>
           <ul style={s.list}>
-            <li style={s.listItem}><strong>Webpage to PDF:</strong> Convert any webpage into a PDF document with a single click</li>
-            <li style={s.listItem}><strong>Webpage to Image:</strong> Capture web content as high-quality images</li>
-            <li style={s.listItem}><strong>HTML to PDF:</strong> Transform HTML code directly into professional PDF files</li>
+            <li style={s.listItem}><strong>Веб-страница в PDF:</strong> Преобразование любой веб-страницы в PDF в один клик</li>
+            <li style={s.listItem}><strong>Веб-страница в изображение:</strong> Захват веб-контента в виде качественных изображений</li>
+            <li style={s.listItem}><strong>HTML в PDF:</strong> Прямое преобразование HTML-кода в профессиональные PDF-файлы</li>
           </ul>
         </section>
 
         <section style={s.section}>
-          <h2 style={s.heading}>Our Commitment</h2>
+          <h2 style={s.heading}>Наши принципы</h2>
           <p style={s.paragraph}>
-            We are committed to:
+            Мы ориентируемся на:
           </p>
           <ul style={s.list}>
-            <li style={s.listItem}><strong>Quality:</strong> Providing high-quality conversions with accurate rendering</li>
-            <li style={s.listItem}><strong>Security:</strong> Protecting your data and ensuring your privacy</li>
-            <li style={s.listItem}><strong>Reliability:</strong> Maintaining fast and stable services</li>
-            <li style={s.listItem}><strong>Innovation:</strong> Continuously improving our platform with new features</li>
-            <li style={s.listItem}><strong>User Experience:</strong> Making our services intuitive and easy to use</li>
+            <li style={s.listItem}><strong>Качество:</strong> Точная и качественная конвертация</li>
+            <li style={s.listItem}><strong>Безопасность:</strong> Защита данных и конфиденциальности</li>
+            <li style={s.listItem}><strong>Надежность:</strong> Стабильная и быстрая работа сервиса</li>
+            <li style={s.listItem}><strong>Инновации:</strong> Постоянное улучшение платформы и новые возможности</li>
+            <li style={s.listItem}><strong>Удобство:</strong> Интуитивный интерфейс для пользователей</li>
           </ul>
         </section>
 
         <section style={s.section}>
-          <h2 style={s.heading}>Why Choose Us?</h2>
+          <h2 style={s.heading}>Почему выбирают нас</h2>
           <ul style={s.list}>
-            <li style={s.listItem}><strong>Fast Processing:</strong> Your files are converted quickly without compromise on quality</li>
-            <li style={s.listItem}><strong>No Size Limits:</strong> Convert files of any size</li>
-            <li style={s.listItem}><strong>Automatic Cleanup:</strong> Your files are automatically deleted after 7 days for your privacy</li>
-            <li style={s.listItem}><strong>User-Friendly:</strong> Simple interface that anyone can use</li>
-            <li style={s.listItem}><strong>Secure:</strong> All conversions are processed securely</li>
-            <li style={s.listItem}><strong>Free to Use:</strong> Start converting for free today</li>
+            <li style={s.listItem}><strong>Быстрая обработка:</strong> Файлы конвертируются быстро без потери качества</li>
+            <li style={s.listItem}><strong>Без ограничений по размеру:</strong> Конвертируйте файлы любого объема</li>
+            <li style={s.listItem}><strong>Автоочистка:</strong> Файлы автоматически удаляются через 7 дней</li>
+            <li style={s.listItem}><strong>Удобство:</strong> Простой интерфейс, понятный каждому</li>
+            <li style={s.listItem}><strong>Безопасность:</strong> Все операции выполняются в защищенном режиме</li>
+            <li style={s.listItem}><strong>Бесплатный старт:</strong> Начните пользоваться сервисом бесплатно</li>
           </ul>
         </section>
 
         <section style={s.section}>
-          <h2 style={s.heading}>Technology</h2>
+          <h2 style={s.heading}>Технологии</h2>
           <p style={s.paragraph}>
-            Our platform is built with modern, reliable technologies including Node.js backend, React frontend, and advanced rendering engines. We continuously update our infrastructure to ensure optimal performance and security.
+            Платформа построена на современных и надежных технологиях: backend на Node.js, frontend на React и продвинутые движки рендеринга. Мы постоянно обновляем инфраструктуру для максимальной производительности и безопасности.
           </p>
         </section>
 
         <section style={s.section}>
-          <h2 style={s.heading}>Contact Us</h2>
+          <h2 style={s.heading}>Связаться с нами</h2>
           <p style={s.paragraph}>
-            Have questions or feedback? We'd love to hear from you! Please visit our contact page or reach out through any of our communication channels.
+            Есть вопросы или предложения? Мы будем рады обратной связи. Свяжитесь с нами через страницу контактов или удобный канал связи.
           </p>
         </section>
 
         <section style={s.section}>
-          <h2 style={s.heading}>Get Started</h2>
+          <h2 style={s.heading}>Начните сейчас</h2>
           <p style={s.paragraph}>
-            Ready to convert your files? Start using our services today by visiting our homepage and trying one of our conversion tools.
+            Готовы конвертировать файлы? Перейдите на главную и попробуйте любой из наших инструментов уже сегодня.
           </p>
           <a href="/" style={s.button}
             onMouseEnter={e => (e.currentTarget.style.opacity = '0.8')}
             onMouseLeave={e => (e.currentTarget.style.opacity = '1')}
           >
-            Start Converting
+            Начать конвертацию
           </a>
         </section>
       </main>

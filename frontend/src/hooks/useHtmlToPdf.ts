@@ -11,7 +11,7 @@ export const HTML_PDF_DEFAULT_SETTINGS: PdfSettings = {
   filename: '', format: 'A4', landscape: false,
   marginTop: '20mm', marginRight: '10mm',
   marginBottom: '20mm', marginLeft: '10mm',
-  displayHeaderFooter: true, pageBreak: false,
+  displayHeaderFooter: true,
 }
 export const HTML_HF_DEFAULT: HeaderFooterConfig = { headerText: '', footerText: '', logoBase64: '', logoMime: '' }
 
@@ -37,7 +37,7 @@ export function useHtmlToPdf() {
 
   const withSlowNotice = async <T>(label: string, action: () => Promise<T>): Promise<T> => {
     const timerId = window.setTimeout(() => {
-      showToast(`${label} is taking longer than usual. Please wait...`)
+      showToast(`${label} занимает больше времени, чем обычно. Пожалуйста, подождите...`)
     }, CONVERT_SLOW_WARNING_MS)
 
     try {
@@ -67,7 +67,7 @@ export function useHtmlToPdf() {
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
-    if (file.size > 5 * 1024 * 1024) { showToast('File too large (max 5 MB)', 'err'); return }
+    if (file.size > 5 * 1024 * 1024) { showToast('Файл слишком большой (макс. 5 МБ)', 'err'); return }
     setFileName(file.name)
     const reader = new FileReader()
     reader.onload = () => setHtmlContent(reader.result as string)
@@ -77,7 +77,7 @@ export function useHtmlToPdf() {
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
-    if (file.size > 512 * 1024) { showToast('Logo too large (max 512 KB)', 'err'); return }
+    if (file.size > 512 * 1024) { showToast('Логотип слишком большой (макс. 512 КБ)', 'err'); return }
     const reader = new FileReader()
     reader.onload = () => {
       const result = reader.result as string
@@ -93,13 +93,13 @@ export function useHtmlToPdf() {
     setLoading(true)
     try {
       const safeOptions = { ...options, filename: sanitizeFilename(options.filename) }
-      const blob = await withSlowNotice('PDF conversion', () =>
+      const blob = await withSlowNotice('Конвертация PDF', () =>
         pdfConvertService.convertHtmlToPdf({ html: htmlContent, options: safeOptions, headerFooter }),
       )
       setPdfPreview(URL.createObjectURL(blob))
-      showToast('PDF generated')
+      showToast('PDF успешно создан')
     } catch (error) {
-      showToast(getConvertErrorMessage(error, 'Generation failed'), 'err')
+      showToast(getConvertErrorMessage(error, 'Не удалось выполнить генерацию'), 'err')
     }
     finally { setLoading(false) }
   }
@@ -108,7 +108,7 @@ export function useHtmlToPdf() {
     if (!pdfPreview) return
     const a = document.createElement('a')
     a.href = pdfPreview
-    a.download = sanitizeFilename(options.filename) || 'document.pdf'
+    a.download = sanitizeFilename(options.filename) || 'документ.pdf'
     a.click()
   }
 

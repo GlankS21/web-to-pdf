@@ -19,7 +19,7 @@ interface InputFormProps {
 
 const InputForm: React.FC<InputFormProps> = ({
   title, subtitle, url, urlError, loading,
-  previewLabel = 'Edit PDF', convertLabel = 'Convert',
+  previewLabel = 'Редактировать PDF', convertLabel = 'Конвертировать',
   previewLoadingKey = 'preview', convertLoadingKey = 'pdf',
   captureMode = false,
   onUrlChange, onPreview, onConvert,

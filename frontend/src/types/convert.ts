@@ -62,7 +62,6 @@ export interface PdfSettings {
   marginBottom: string
   marginLeft: string
   displayHeaderFooter: boolean
-  pageBreak: boolean
 }
 
 export interface ImageSettings {

@@ -43,10 +43,10 @@ const ResetPasswordPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null)
 
   const handleSubmit = async () => {
-    if (!form.password || !form.confirm) return setError('Please fill in all fields')
-    if (form.password.length < 6) return setError('Password must be at least 6 characters')
-    if (form.password !== form.confirm) return setError('Passwords do not match')
-    if (!token) return setError('Invalid or missing reset token')
+    if (!form.password || !form.confirm) return setError('Пожалуйста, заполните все поля')
+    if (form.password.length < 6) return setError('Пароль должен содержать минимум 6 символов')
+    if (form.password !== form.confirm) return setError('Пароли не совпадают')
+    if (!token) return setError('Недействительный или отсутствующий токен сброса')
     setError(null)
     const ok = await resetPassword(token, form.password)
     if (ok) navigate('/signin')
@@ -60,15 +60,15 @@ const ResetPasswordPage: React.FC = () => {
       <NavBar />
       <main style={s.main}>
         <div style={s.card}>
-          <h1 style={s.title}>Reset password</h1>
-          <p style={s.subtitle}>Enter your new password below.</p>
+          <h1 style={s.title}>Сброс пароля</h1>
+          <p style={s.subtitle}>Введите новый пароль ниже.</p>
 
-          {!token && <div style={s.error}>Invalid or missing reset token. Please request a new link.</div>}
+          {!token && <div style={s.error}>Недействительный или отсутствующий токен сброса. Запросите новую ссылку.</div>}
           {error && <div style={s.error}>{error}</div>}
 
           {token && (
             <>
-              <label style={s.label}>New password</label>
+              <label style={s.label}>Новый пароль</label>
               <input
                 style={s.input}
                 type="password"
@@ -78,7 +78,7 @@ const ResetPasswordPage: React.FC = () => {
                 onFocus={focus} onBlur={blur}
                 autoComplete="new-password"
               />
-              <label style={s.label}>Confirm password</label>
+              <label style={s.label}>Подтвердите пароль</label>
               <input
                 style={s.input}
                 type="password"
@@ -94,7 +94,7 @@ const ResetPasswordPage: React.FC = () => {
                 onClick={handleSubmit}
                 disabled={loading}
               >
-                {loading ? 'Resetting...' : 'Reset password'}
+                {loading ? 'Сброс...' : 'Сбросить пароль'}
               </button>
             </>
           )}
@@ -103,7 +103,7 @@ const ResetPasswordPage: React.FC = () => {
             onMouseEnter={e => (e.currentTarget.style.color = '#111')}
             onMouseLeave={e => (e.currentTarget.style.color = '#6b7280')}
           >
-            ← Back to sign in
+            ← Вернуться ко входу
           </a>
         </div>
       </main>

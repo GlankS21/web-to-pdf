@@ -8,17 +8,17 @@ import FaqSection from '../components/converter/FaqSection'
 import { useUrlToImage } from '../hooks/useUrlToImage'
 
 const STEPS = [
-  { num: '01', title: 'Paste URL', desc: 'Enter the URL of the webpage you want to screenshot and click "Preview".' },
-  { num: '02', title: 'Adjust settings', desc: 'Choose image format (PNG, JPEG, WebP), set dimensions, and quality preferences.' },
-  { num: '03', title: 'Edit elements', desc: 'Click "Block Mode" to hide unwanted elements before taking the screenshot.' },
-  { num: '04', title: 'Download', desc: 'Click "Capture" and download your high-quality screenshot in seconds.' },
+  { num: '01', title: 'Вставьте URL', desc: 'Введите URL страницы, которую хотите снять, и нажмите «Предпросмотр».' },
+  { num: '02', title: 'Настройте параметры', desc: 'Выберите формат изображения (PNG, JPEG, WebP), задайте размеры и качество.' },
+  { num: '03', title: 'Отредактируйте элементы', desc: 'Нажмите «Режим блокировки», чтобы скрыть лишние элементы перед снимком.' },
+  { num: '04', title: 'Скачайте файл', desc: 'Нажмите «Сделать снимок» и скачайте качественный скриншот за секунды.' },
 ]
 
 const FAQ = [
-  { q: 'What image formats are supported?', a: 'We support PNG, JPEG, and WebP formats. WebP offers the smallest file size, while PNG provides lossless quality.' },
-  { q: 'Can I capture full-page screenshots?', a: 'Yes! Our tool captures the entire webpage height automatically, not just what\'s visible in your browser window.' },
-  { q: 'What if the page takes too long to load?', a: 'We have a 30-second timeout. If your page is slow, try optimizing it or check your internet connection.' },
-  { q: 'Can I remove specific elements from the screenshot?', a: 'Yes! Use Block Mode to select and hide any elements you don\'t want in the final image.' },
+  { q: 'Какие форматы изображений поддерживаются?', a: 'Поддерживаются PNG, JPEG и WebP. WebP обычно даёт меньший размер файла, а PNG обеспечивает качество без потерь.' },
+  { q: 'Можно ли сделать скриншот всей страницы?', a: 'Да. Инструмент автоматически захватывает всю высоту страницы, а не только видимую область окна браузера.' },
+  { q: 'Что делать, если страница долго загружается?', a: 'Тайм-аут составляет 30 секунд. Если страница медленная, попробуйте оптимизировать её или проверьте интернет-соединение.' },
+  { q: 'Можно ли убрать отдельные элементы со скриншота?', a: 'Да. Используйте «Режим блокировки», чтобы выбрать и скрыть элементы, которые не нужны на итоговом изображении.' },
 ]
 
 const WebToImagePage: React.FC = () => {
@@ -33,10 +33,10 @@ const WebToImagePage: React.FC = () => {
 
   const hero = (
     <InputForm
-      title={<>Screenshot any webpage<br />as an image</>}
-      subtitle="Enter a URL and capture a full-page screenshot in PNG, JPEG, or WebP format."
+      title={<>Сделайте скриншот любой веб-страницы<br />в виде изображения</>}
+      subtitle="Введите URL и получите скриншот всей страницы в формате PNG, JPEG или WebP."
       url={url} urlError={urlError} loading={loading}
-      previewLabel="Preview" convertLabel="Capture"
+      previewLabel="Предпросмотр" convertLabel="Сделать снимок"
       previewLoadingKey="preview" convertLoadingKey="capture"
       captureMode
       onUrlChange={handleUrlChange}
@@ -66,7 +66,7 @@ const WebToImagePage: React.FC = () => {
 
   const bottomSections = (
     <>
-      <StepsSection title="Screenshot any webpage in 4 steps" steps={STEPS} />
+      <StepsSection title="Скриншот веб-страницы за 4 шага" steps={STEPS} />
       <FaqSection items={FAQ} />
     </>
   )

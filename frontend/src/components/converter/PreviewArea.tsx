@@ -26,11 +26,11 @@ interface Props {
 const EmptyStatePdf = () => (
   <div className="preview-empty">
     <FileText className="preview-empty-svg" size={96} strokeWidth={1.5} />
-    <p style={{fontWeight: '600'}}>No preview yet</p>
-    <p className="desc" style={{maxWidth: '372px'}}>Enter a URL above, then click <strong>Edit PDF</strong> to inspect the page, or <strong>Convert</strong> to export directly.</p>
+    <p style={{fontWeight: '600'}}>Предпросмотр пока недоступен</p>
+    <p className="desc" style={{maxWidth: '372px'}}>Введите URL выше, затем нажмите <strong>Редактировать PDF</strong>, чтобы просмотреть страницу, или <strong>Конвертировать</strong> для прямого экспорта.</p>
     <div className="preview-empty-hint">
       <Info size={12} strokeWidth={1.5} style={{ display: 'inline-block', marginRight: 4 }} />
-      Settings are always visible on the left
+      Настройки всегда отображаются слева
     </div>
   </div>
 )
@@ -38,11 +38,11 @@ const EmptyStatePdf = () => (
 const EmptyStateImage = () => (
   <div className="preview-empty">
     <ImageIcon className="preview-empty-svg" size={96} strokeWidth={1.5} />
-    <p style={{fontWeight: '600'}}>No screenshot yet</p>
-    <p className="desc" style={{maxWidth: '372px'}}>Enter a URL and click <strong>Preview</strong> to inspect, or <strong>Capture</strong> to screenshot directly.</p>
+    <p style={{fontWeight: '600'}}>Скриншот пока недоступен</p>
+    <p className="desc" style={{maxWidth: '372px'}}>Введите URL и нажмите <strong>Предпросмотр</strong> для проверки, либо <strong>Сделать снимок</strong> для захвата сразу.</p>
     <div className="preview-empty-hint">
       <Info size={12} strokeWidth={1.5} style={{ display: 'inline-block', marginRight: 4 }} />
-      Output format & quality on the left
+      Формат и качество настраиваются слева
     </div>
   </div>
 )
@@ -141,7 +141,7 @@ const PreviewArea: React.FC<Props> = ({
   const pageNaturalH = paperH
 
   const hasContent = !!(previewHtml || resultUrl || loading)
-  const dl = downloadLabel ?? (resultType === 'pdf' ? 'Download PDF' : `Download ${(imageFormat ?? 'PNG').toUpperCase()}`)
+  const dl = downloadLabel ?? (resultType === 'pdf' ? 'Скачать PDF' : `Скачать ${(imageFormat ?? 'PNG').toUpperCase()}`)
 
   return (
     <div className="preview-main" ref={mainRef}>
@@ -150,12 +150,12 @@ const PreviewArea: React.FC<Props> = ({
           {previewHtml && (
             <>
               <button className={`btn-tertiary ${isBlockMode ? 'active' : ''}`} onClick={onToggleBlockMode}>
-                <Ban size={13} strokeWidth={1.5} /> {isBlockMode ? 'Blocking' : 'Hide elements'}
+                <Ban size={13} strokeWidth={1.5} /> {isBlockMode ? 'Режим блокировки' : 'Скрыть элементы'}
               </button>
-              <button className="btn-tertiary" onClick={onUndo} disabled={!blockedSelectors.length}><Undo size={13} strokeWidth={1.5} /> Undo</button>
-              <button className="btn-tertiary" onClick={onReset} disabled={!blockedSelectors.length}>Reset</button>
+              <button className="btn-tertiary" onClick={onUndo} disabled={!blockedSelectors.length}><Undo size={13} strokeWidth={1.5} /> Отменить</button>
+              <button className="btn-tertiary" onClick={onReset} disabled={!blockedSelectors.length}>Сбросить</button>
               {blockedSelectors.length > 0 && (
-                <span style={{ fontSize: 12, color: 'var(--c-danger)', marginLeft: 2 }}>{blockedSelectors.length} hidden</span>
+                <span style={{ fontSize: 12, color: 'var(--c-danger)', marginLeft: 2 }}>Скрыто: {blockedSelectors.length}</span>
               )}
             </>
           )}
@@ -178,7 +178,7 @@ const PreviewArea: React.FC<Props> = ({
                 <Download size={14} strokeWidth={1.5} /> {dl}
               </button>
               <button className="btn-secondary" style={{ padding: '6px 14px' }} onClick={onClearResult}>
-                Clear
+                Очистить
               </button>
             </>
           )}
@@ -200,19 +200,19 @@ const PreviewArea: React.FC<Props> = ({
         <div className="tool-status">
           <span className={`tool-status-dot ${loading ? 'loading' : previewHtml ? (isBlockMode ? 'blocking' : 'active') : 'active'}`} />
           {loading === previewLoadingKey
-            ? (logs.length > 0 ? logs[logs.length - 1] : 'Connecting…')
+            ? (logs.length > 0 ? logs[logs.length - 1] : 'Подключение…')
             : loading
-            ? `${resultType === 'pdf' ? 'Generating PDF' : 'Capturing'}…`
+            ? `${resultType === 'pdf' ? 'Генерация PDF' : 'Захват'}…`
             : previewHtml
-            ? (isBlockMode ? 'Block mode — click elements to hide' : 'Preview loaded')
-            : `${resultType === 'pdf' ? 'PDF' : 'Image'} ready — click Download to save`
+            ? (isBlockMode ? 'Режим блокировки — нажмите на элементы, чтобы скрыть' : 'Предпросмотр загружен')
+            : `${resultType === 'pdf' ? 'PDF' : 'Изображение'} готово — нажмите «Скачать»`
           }
         </div>
       )}
 
       {loading === previewLoadingKey ? (
         <div className="preview-logs">
-          <p><span className="app-spinner" /> Loading page…</p>
+          <p><span className="app-spinner" /> Загрузка страницы…</p>
           {logs.length > 0 && (
             <div className="preview-logs-list">
               {logs.map((l, i) => <p key={i} className="desc">{l}</p>)}
@@ -279,7 +279,7 @@ const PreviewArea: React.FC<Props> = ({
               <div className="preview-image-result-stage">
                 <img
                   src={resultUrl}
-                  alt="Screenshot"
+                  alt="Скриншот"
                   className="preview-image-result"
                   style={{ width: `${Math.max(20, imageZoom * 100)}%` }}
                 />

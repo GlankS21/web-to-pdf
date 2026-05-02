@@ -10,19 +10,6 @@ export interface ConvertPreviewPayload {
 }
 
 export const pdfConvertService = {
-  async convertUrlToPdf(payload: {
-    url: string
-    options: PdfSettings
-    blockedSelectors: string[]
-    headerFooter: HeaderFooterConfig
-  }): Promise<Blob> {
-    const { data } = await api.post('/convert/url-to-pdf', payload, {
-      responseType: 'blob',
-      timeout: CONVERT_TIMEOUT_MS,
-    })
-    return new Blob([data], { type: 'application/pdf' })
-  },
-
   async convertPreview(payload: ConvertPreviewPayload): Promise<Blob> {
     const { data } = await api.post('/convert/convert-preview', payload, {
       responseType: 'blob',

@@ -12,10 +12,10 @@ const SignUpForm: React.FC = () => {
 
   const handleSignUp = async () => {
     if (!form.username || !form.email || !form.password || !form.confirm)
-      return setError('Please fill in all fields')
-    if (form.password !== form.confirm) return setError('Passwords do not match')
+      return setError('Пожалуйста, заполните все поля')
+    if (form.password !== form.confirm) return setError('Пароли не совпадают')
     if (form.password.length < 6)
-      return setError('Password must be at least 6 characters')
+      return setError('Пароль должен содержать минимум 6 символов')
     setError(null)
     await signUp(form.username, form.password, form.email, '', '')
     if (!useAuthStore.getState().loading && !useAuthStore.getState().user)
@@ -30,13 +30,13 @@ const SignUpForm: React.FC = () => {
 
   return (
     <div className="auth-form">
-      <h3 className="auth-heading">Create an account</h3>
-      <p className="auth-sub"> Enter your information below to create your account</p>
+      <h3 className="auth-heading">Создание аккаунта</h3>
+      <p className="auth-sub"> Введите данные ниже, чтобы создать аккаунт</p>
 
       <ErrorAlert message={error} />
       <div>
-        <FormLabel>User name</FormLabel>
-        <FormInput placeholder="Enter your user name" value={form.username}
+        <FormLabel>Имя пользователя</FormLabel>
+        <FormInput placeholder="Введите имя пользователя" value={form.username}
           onChange={(e) => setForm((p) => ({ ...p, username: e.target.value }))}
           autoComplete="username"
           spellCheck={false}
@@ -45,14 +45,14 @@ const SignUpForm: React.FC = () => {
 
       <div>
         <FormLabel>Email</FormLabel>
-        <FormInput type="email" placeholder="Enter your email" value={form.email}
+        <FormInput type="email" placeholder="Введите email" value={form.email}
           onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
           autoComplete="email"
         />
       </div>
 
       <div>
-        <FormLabel>Password</FormLabel>
+        <FormLabel>Пароль</FormLabel>
         <FormInput type="password" placeholder="••••••••" value={form.password}
           onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))}
           autoComplete="new-password"
@@ -60,7 +60,7 @@ const SignUpForm: React.FC = () => {
       </div>
 
       <div>
-        <FormLabel>Confirm password</FormLabel>
+        <FormLabel>Подтвердите пароль</FormLabel>
         <FormInput type="password" placeholder="••••••••" value={form.confirm}
           onChange={(e) => setForm((p) => ({ ...p, confirm: e.target.value }))}
           onKeyDown={(e) => e.key === 'Enter' && handleSignUp()}
@@ -70,7 +70,7 @@ const SignUpForm: React.FC = () => {
       </div>
 
       <PrimaryButton onClick={handleSignUp} disabled={loading}>
-        {loading ? 'Creating account…' : 'Create Account'}
+        {loading ? 'Создание аккаунта…' : 'Создать аккаунт'}
       </PrimaryButton>
 
       <AuthDivider />
@@ -78,14 +78,14 @@ const SignUpForm: React.FC = () => {
       <GoogleAuthButton onSuccess={handleGoogle} />
 
       <p style={{ textAlign: 'center', fontSize: 13, color: 'var(--gray-text)' }}>
-        Already have an account?{' '}
+        Уже есть аккаунт?{' '}
         <button className="auth-switch"
           onClick={() => {
             setError(null)
             navigate('/signin')
           }}
         >
-          Sign in
+          Войти
         </button>
       </p>
     </div>

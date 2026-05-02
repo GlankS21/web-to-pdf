@@ -33,7 +33,7 @@ export const PrimaryButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElemen
 export const AuthDivider: React.FC = () => (
   <div className="auth-divider">
     <div />
-    <p className="auth-divider-text">Or continue with</p>
+    <p className="auth-divider-text">Или продолжить через</p>
     <div />
   </div>
 )

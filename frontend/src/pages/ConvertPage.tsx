@@ -8,17 +8,17 @@ import FaqSection from '../components/converter/FaqSection'
 import { useUrlToPdf } from '../hooks/useUrlToPdf'
 
 const STEPS = [
-  { num: '01', title: 'Paste URL', desc: 'Copy the URL of the webpage you want to convert and paste it into the input field.' },
-  { num: '02', title: 'Adjust settings', desc: 'Click "Settings" to change paper format, margins, scale, and other output options.' },
-  { num: '03', title: 'Edit layout', desc: 'Click "Edit PDF" to preview and hide unwanted elements before exporting.' },
-  { num: '04', title: 'Export', desc: 'Please wait while the file conversion begins. The conversion will complete within a few seconds.' },
+  { num: '01', title: 'Вставьте URL', desc: 'Скопируйте URL веб-страницы, которую хотите конвертировать, и вставьте его в поле ввода.' },
+  { num: '02', title: 'Настройте параметры', desc: 'Нажмите «Настройки», чтобы изменить формат бумаги, поля, масштаб и другие параметры вывода.' },
+  { num: '03', title: 'Отредактируйте макет', desc: 'Нажмите «Редактировать PDF», чтобы просмотреть страницу и скрыть лишние элементы перед экспортом.' },
+  { num: '04', title: 'Экспорт', desc: 'Дождитесь начала конвертации файла. Процесс завершится в течение нескольких секунд.' },
 ]
 
 const FAQ = [
-  { q: 'Why does conversion take a long time?', a: 'Our engine waits for full page load including JavaScript, CSS, and images. If the page renders elements dynamically, wait time increases accordingly.' },
-  { q: 'The PDF looks different from what I see in my browser?', a: 'We use a Chromium-based engine. Try enabling "Print Background" in Layout settings to include background colors and images.' },
-  { q: 'Parts of the page are cut off in the PDF?', a: 'Try changing the paper format or disabling landscape mode. Most HTML5-compliant pages convert correctly with default settings.' },
-  { q: 'I see a login page instead of the content?', a: 'The page requires authentication. Our converter cannot log in for you. Make sure the URL points to a publicly accessible page.' },
+  { q: 'Почему конвертация занимает много времени?', a: 'Наш движок ждёт полной загрузки страницы, включая JavaScript, CSS и изображения. Если страница рендерит элементы динамически, время ожидания увеличивается.' },
+  { q: 'Почему PDF выглядит иначе, чем в браузере?', a: 'Мы используем движок на базе Chromium. Включите «Печать фона» в настройках макета, чтобы добавить фоновые цвета и изображения.' },
+  { q: 'Почему часть страницы обрезается в PDF?', a: 'Попробуйте изменить формат бумаги или отключить альбомную ориентацию. Большинство страниц HTML5 корректно конвертируются с настройками по умолчанию.' },
+  { q: 'Вместо контента отображается страница входа. Почему?', a: 'Страница требует авторизации. Наш конвертер не может войти за вас. Убедитесь, что URL ведёт на публично доступную страницу.' },
 ]
 
 const ConvertPage: React.FC = () => {
@@ -33,10 +33,10 @@ const ConvertPage: React.FC = () => {
 
   const hero = (
     <InputForm
-      title={<>Convert any webpage<br />to a PDF document</>}
-      subtitle="Paste a URL, customize the layout, hide unwanted elements, and export a clean PDF in seconds."
+      title={<>Преобразуйте любую веб-страницу<br />в PDF-документ</>}
+      subtitle="Вставьте URL, настройте макет, скройте лишние элементы и экспортируйте аккуратный PDF за секунды."
       url={url} urlError={urlError} loading={loading}
-      previewLabel="Edit PDF" convertLabel="Convert"
+      previewLabel="Редактировать PDF" convertLabel="Конвертировать"
       previewLoadingKey="preview" convertLoadingKey="pdf"
       onUrlChange={handleUrlChange}
       onPreview={handleLoadPreview}
@@ -65,7 +65,7 @@ const ConvertPage: React.FC = () => {
 
   const bottomSections = (
     <>
-      <StepsSection title="Convert a webpage to PDF in 4 steps" steps={STEPS} />
+      <StepsSection title="Преобразование веб-страницы в PDF за 4 шага" steps={STEPS} />
       <FaqSection items={FAQ} />
     </>
   )

@@ -48,13 +48,13 @@ const ForgotPasswordPage: React.FC = () => {
       <NavBar />
       <main style={s.main}>
         <div style={s.card}>
-          <h1 style={s.title}>Forgot password?</h1>
-          <p style={s.subtitle}>Enter your email and we'll send you a link to reset your password.</p>
+          <h1 style={s.title}>Забыли пароль?</h1>
+          <p style={s.subtitle}>Введите email, и мы отправим ссылку для сброса пароля.</p>
 
           {sent && (
             <div style={s.success}>
-              ✓ If this email is registered, a reset link has been sent.<br />
-              Check your inbox (and spam folder).
+              ✓ Если этот email зарегистрирован, ссылка для сброса уже отправлена.<br />
+              Проверьте входящие (и папку «Спам»).
             </div>
           )}
 
@@ -77,7 +77,7 @@ const ForgotPasswordPage: React.FC = () => {
                 onClick={handleSubmit}
                 disabled={loading || !email}
               >
-                {loading ? 'Sending...' : 'Send reset link'}
+                {loading ? 'Отправка...' : 'Отправить ссылку для сброса'}
               </button>
             </>
           )}
@@ -86,7 +86,7 @@ const ForgotPasswordPage: React.FC = () => {
             onMouseEnter={e => (e.currentTarget.style.color = '#111')}
             onMouseLeave={e => (e.currentTarget.style.color = '#6b7280')}
           >
-            ← Back to sign in
+            ← Вернуться ко входу
           </a>
         </div>
       </main>

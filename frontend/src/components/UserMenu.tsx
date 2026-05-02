@@ -19,8 +19,8 @@ const UserMenu: React.FC = () => {
   if (!user) {
     return (
       <div className="user-menu-auth">
-        <a href="/signin" style={{ padding: '6px 16px'}} className="btn-primary">Sign in</a>
-        <a href="/signup" style={{ padding: '6px 16px'}} className="btn-secondary">Sign up</a>
+        <a href="/signin" style={{ padding: '6px 16px'}} className="btn-primary">Войти</a>
+        <a href="/signup" style={{ padding: '6px 16px'}} className="btn-secondary">Регистрация</a>
       </div>
     )
   }
@@ -40,11 +40,11 @@ const UserMenu: React.FC = () => {
           </p>
 
           <button className="user-menu-item" onClick={() => { navigate('/history'); setOpen(false) }}>
-            History
+            История
           </button>
 
           <button className="user-menu-logout" onClick={signOut}>
-            Sign out
+            Выйти
           </button>
         </div>
       )}

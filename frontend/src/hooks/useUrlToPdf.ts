@@ -32,7 +32,7 @@ export const PDF_DEFAULT_SETTINGS: PdfSettings = {
   filename: '', format: 'A4', landscape: false,
   marginTop: '20mm', marginRight: '10mm',
   marginBottom: '20mm', marginLeft: '10mm',
-  displayHeaderFooter: false, pageBreak: false,
+  displayHeaderFooter: false,
 }
 export const HF_DEFAULT: HeaderFooterConfig = { headerText: '', footerText: '', logoBase64: '', logoMime: '' }
 
@@ -66,7 +66,7 @@ export function useUrlToPdf() {
 
   const withSlowNotice = async <T>(label: string, action: () => Promise<T>): Promise<T> => {
     const timerId = window.setTimeout(() => {
-      showToast(`${label} is taking longer than usual. Please wait...`)
+      showToast(`${label} занимает больше времени, чем обычно. Пожалуйста, подождите...`)
     }, CONVERT_SLOW_WARNING_MS)
 
     try {
@@ -87,7 +87,7 @@ export function useUrlToPdf() {
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
-    if (file.size > 512 * 1024) { showToast('Logo too large (max 512 KB)', 'err'); return }
+    if (file.size > 512 * 1024) { showToast('Логотип слишком большой (макс. 512 КБ)', 'err'); return }
     const reader = new FileReader()
     reader.onload = () => {
       const res = reader.result as string
@@ -132,15 +132,15 @@ export function useUrlToPdf() {
     blockMode.setIsBlockMode(false); setLogs([])
     try {
       const layout = calcPdfLayout(options)
-      const id = await withSlowNotice('Preview loading', () =>
+      const id = await withSlowNotice('Загрузка предпросмотра', () =>
         sharedConvertService.streamPreview(result.url, layout.printableW, msg => setLogs(prev => [...prev, msg])),
       )
       if (id) {
         const html = await sharedConvertService.getPreviewHtml(id)
-        setPreviewId(id); setPreviewHtml(html); showToast('Edit PDF loaded')
+        setPreviewId(id); setPreviewHtml(html); showToast('Режим редактирования PDF загружен')
       }
     } catch (error) {
-      showToast(getConvertErrorMessage(error, 'Failed to load preview'), 'err')
+      showToast(getConvertErrorMessage(error, 'Не удалось загрузить предпросмотр'), 'err')
     }
     finally { setLoading(null) }
   }
@@ -159,19 +159,19 @@ export function useUrlToPdf() {
       // Nếu chưa có preview, load ngầm trước rồi convert ngay
       let activePreviewId = previewId
       if (!activePreviewId) {
-        const generatedPreviewId = await withSlowNotice('Preparing conversion', () =>
+        const generatedPreviewId = await withSlowNotice('Подготовка конвертации', () =>
           sharedConvertService.streamPreview(
             safeUrl,
             layout.printableW,
             msg => setLogs(prev => [...prev, msg]),
           ),
         )
-        if (!generatedPreviewId) throw new Error('Failed to prepare hidden preview')
+        if (!generatedPreviewId) throw new Error('Не удалось подготовить скрытый предпросмотр')
         activePreviewId = generatedPreviewId
         setPreviewId(generatedPreviewId)
       }
 
-      const blob = await withSlowNotice('PDF conversion', () =>
+      const blob = await withSlowNotice('Конвертация PDF', () =>
         pdfConvertService.convertPreview({
           previewId: activePreviewId!,
           options: safeOpts,
@@ -179,9 +179,9 @@ export function useUrlToPdf() {
           headerFooter,
         }),
       )
-      setPdfPreview(URL.createObjectURL(blob)); setPreviewHtml(null); setPreviewId(null); showToast('PDF generated')
+      setPdfPreview(URL.createObjectURL(blob)); setPreviewHtml(null); setPreviewId(null); showToast('PDF успешно создан')
     } catch (error) {
-      showToast(getConvertErrorMessage(error, 'Failed to generate PDF'), 'err')
+      showToast(getConvertErrorMessage(error, 'Не удалось создать PDF'), 'err')
     }
     finally { setLoading(null) }
   }
@@ -190,7 +190,7 @@ export function useUrlToPdf() {
     if (!pdfPreview) return
     const a = document.createElement('a')
     a.href = pdfPreview
-    a.download = sanitizeFilename(options.filename) || 'document.pdf'
+    a.download = sanitizeFilename(options.filename) || 'документ.pdf'
     a.click()
   }
 

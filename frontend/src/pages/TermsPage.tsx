@@ -18,68 +18,68 @@ const TermsPage: React.FC = () => {
     <div style={s.page}>
       <NavBar />
       <main style={s.main}>
-        <h1 style={s.title}>Terms & Conditions</h1>
+        <h1 style={s.title}>Условия использования</h1>
 
         <section style={s.section}>
-          <h2 style={s.heading}>1. Agreement to Terms</h2>
+          <h2 style={s.heading}>1. Принятие условий</h2>
           <p style={s.paragraph}>
-            By accessing and using this website, you accept and agree to be bound by the terms and provision of this agreement. If you do not agree to abide by the above, please do not use this service.
+            Получая доступ к этому сайту и используя его, вы подтверждаете согласие с настоящими условиями. Если вы не согласны с ними, пожалуйста, не используйте данный сервис.
           </p>
         </section>
 
         <section style={s.section}>
-          <h2 style={s.heading}>2. Use License</h2>
+          <h2 style={s.heading}>2. Лицензия на использование</h2>
           <p style={s.paragraph}>
-            Permission is granted to temporarily download one copy of the materials (information or software) on our website for personal, non-commercial transitory viewing only. This is the grant of a license, not a transfer of title, and under this license you may not:
+            Разрешается временно загружать одну копию материалов (информации или программного обеспечения) с нашего сайта только для личного некоммерческого просмотра. Это предоставление лицензии, а не передача права собственности. В рамках этой лицензии запрещается:
           </p>
           <ul style={s.list}>
-            <li style={s.listItem}>Modifying or copying the materials</li>
-            <li style={s.listItem}>Using the materials for any commercial purpose or for any public display</li>
-            <li style={s.listItem}>Attempting to decompile or reverse engineer any software contained on the website</li>
-            <li style={s.listItem}>Removing any copyright or other proprietary notations from the materials</li>
-            <li style={s.listItem}>Transferring the materials to another person or "mirroring" the materials on any other server</li>
+            <li style={s.listItem}>Изменять или копировать материалы</li>
+            <li style={s.listItem}>Использовать материалы в коммерческих целях или для публичного показа</li>
+            <li style={s.listItem}>Пытаться декомпилировать или реверс-инжинирить программное обеспечение сайта</li>
+            <li style={s.listItem}>Удалять уведомления об авторских правах или иные обозначения прав собственности</li>
+            <li style={s.listItem}>Передавать материалы другим лицам или размещать их копии на других серверах</li>
           </ul>
         </section>
 
         <section style={s.section}>
-          <h2 style={s.heading}>3. Disclaimer</h2>
+          <h2 style={s.heading}>3. Отказ от гарантий</h2>
           <p style={s.paragraph}>
-            The materials on our website are provided on an 'as is' basis. We make no warranties, expressed or implied, and hereby disclaim and negate all other warranties including, without limitation, implied warranties or conditions of merchantability, fitness for a particular purpose, or non-infringement of intellectual property or other violation of rights.
+            Материалы на сайте предоставляются «как есть». Мы не даем явных или подразумеваемых гарантий, включая гарантии товарной пригодности, соответствия конкретной цели или отсутствия нарушений прав интеллектуальной собственности.
           </p>
         </section>
 
         <section style={s.section}>
-          <h2 style={s.heading}>4. Limitations</h2>
+          <h2 style={s.heading}>4. Ограничение ответственности</h2>
           <p style={s.paragraph}>
-            In no event shall our company or its suppliers be liable for any damages (including, without limitation, damages for loss of data or profit, or due to business interruption) arising out of the use or inability to use the materials on our website, even if we or our authorized representative has been notified orally or in writing of the possibility of such damage.
+            Ни при каких обстоятельствах наша компания или ее поставщики не несут ответственности за любые убытки (включая потерю данных, прибыли или перерывы в бизнесе), возникшие из-за использования или невозможности использования материалов сайта.
           </p>
         </section>
 
         <section style={s.section}>
-          <h2 style={s.heading}>5. Accuracy of Materials</h2>
+          <h2 style={s.heading}>5. Точность материалов</h2>
           <p style={s.paragraph}>
-            The materials appearing on our website could include technical, typographical, or photographic errors. Our company does not warrant that any of the materials on our website are accurate, complete, or current. We may make changes to the materials contained on our website at any time without notice.
+            Материалы на нашем сайте могут содержать технические, типографские или иные ошибки. Мы не гарантируем, что материалы всегда точны, полны и актуальны. Мы можем изменять материалы на сайте в любое время без предварительного уведомления.
           </p>
         </section>
 
         <section style={s.section}>
-          <h2 style={s.heading}>6. Links</h2>
+          <h2 style={s.heading}>6. Ссылки</h2>
           <p style={s.paragraph}>
-            We have not reviewed all of the sites linked to our website and are not responsible for the contents of any such linked site. The inclusion of any link does not imply endorsement by us of the site. Use of any such linked website is at the user's own risk.
+            Мы не проверяем содержание всех внешних сайтов, ссылки на которые размещены на нашем сайте, и не несем за них ответственность. Наличие ссылки не означает одобрение такого сайта. Использование внешних сайтов осуществляется на ваш риск.
           </p>
         </section>
 
         <section style={s.section}>
-          <h2 style={s.heading}>7. Modifications</h2>
+          <h2 style={s.heading}>7. Изменения условий</h2>
           <p style={s.paragraph}>
-            We may revise these terms of service for our website at any time without notice. By using this website, you are agreeing to be bound by the then current version of these terms of service.
+            Мы можем пересматривать условия использования сайта в любое время без предварительного уведомления. Продолжая пользоваться сайтом, вы соглашаетесь с действующей на этот момент версией условий.
           </p>
         </section>
 
         <section style={s.section}>
-          <h2 style={s.heading}>8. Governing Law</h2>
+          <h2 style={s.heading}>8. Применимое право</h2>
           <p style={s.paragraph}>
-            These terms and conditions are governed by and construed in accordance with the laws of the jurisdiction where the company is located, and you irrevocably submit to the exclusive jurisdiction of the courts in that location.
+            Настоящие условия регулируются законодательством юрисдикции, в которой находится компания. Все споры подлежат исключительной юрисдикции судов этой территории.
           </p>
         </section>
       </main>
