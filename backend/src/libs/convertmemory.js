@@ -84,20 +84,26 @@ const evictOldestPageCache = () => {
   const oldest = pageCache.get(oldestKey);
   if (!oldest) return;
   clearTimeout(oldest.timer);
-  oldest.browser.close().catch(() => {});
+  oldest.browser?.close?.().catch(() => {});
   pageCache.delete(oldestKey);
 };
 
 // ========== lưu cache của page đã load  ==========
 export const setPageCache = (previewId, browser, page, url, vpW) => {
   const existing = pageCache.get(previewId);
-  if (existing) { clearTimeout(existing.timer); existing.browser.close().catch(() => {}); }
+  if (existing) {
+    clearTimeout(existing.timer);
+    existing.browser?.close?.().catch(() => {});
+  }
 
   evictOldestPageCache();
 
   const timer = setTimeout(() => {
     const entry = pageCache.get(previewId);
-    if (entry) { entry.browser.close().catch(() => {}); pageCache.delete(previewId); }
+    if (entry) {
+      entry.browser?.close?.().catch(() => {});
+      pageCache.delete(previewId);
+    }
   }, PAGE_TTL);
   pageCache.set(previewId, { browser, page, url, vpW, timer });
 };
@@ -108,7 +114,7 @@ export const removePageCache = async (previewId) => {
   const entry = pageCache.get(previewId);
   if (!entry) return;
   clearTimeout(entry.timer);
-  try { await entry.browser.close(); } catch {}
+  try { await entry.browser?.close?.(); } catch {}
   pageCache.delete(previewId);
 };
 

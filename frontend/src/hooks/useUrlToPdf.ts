@@ -43,6 +43,7 @@ export function useUrlToPdf() {
   const [pdfPreview, setPdfPreview]                 = useState<string | null>(null)
   const [previewHtml, setPreviewHtml]               = useState<string | null>(null)
   const [previewId, setPreviewId]                   = useState<string | null>(null)
+  const [previewViewportWidth, setPreviewViewportWidth] = useState<number | null>(null)
 
   const [suggestedSelectors, setSuggestedSelectors] = useState<string[]>([])
   const [logs, setLogs]                             = useState<string[]>([])
@@ -128,7 +129,7 @@ export function useUrlToPdf() {
   const handleLoadPreview = async () => {
     const result = validateUrl(url)
     if (!result.ok) { setUrlError(result.error); return }
-    setUrlError(null); setLoading('preview'); setPdfPreview(null); setPreviewHtml(null); setPreviewId(null)
+    setUrlError(null); setLoading('preview'); setPdfPreview(null); setPreviewHtml(null); setPreviewId(null); setPreviewViewportWidth(null)
     blockMode.setIsBlockMode(false); setLogs([])
     try {
       const layout = calcPdfLayout(options)
@@ -137,7 +138,10 @@ export function useUrlToPdf() {
       )
       if (id) {
         const html = await sharedConvertService.getPreviewHtml(id)
-        setPreviewId(id); setPreviewHtml(html); showToast('Режим редактирования PDF загружен')
+        setPreviewId(id)
+        setPreviewViewportWidth(layout.printableW)
+        setPreviewHtml(html)
+        showToast('Режим редактирования PDF загружен')
       }
     } catch (error) {
       showToast(getConvertErrorMessage(error, 'Не удалось загрузить предпросмотр'), 'err')
@@ -158,7 +162,12 @@ export function useUrlToPdf() {
       // Backend dùng trang Puppeteer đang sống từ cache — không cần gửi HTML
       // Nếu chưa có preview, load ngầm trước rồi convert ngay
       let activePreviewId = previewId
-      if (!activePreviewId) {
+      const shouldRefreshPreview =
+        !!activePreviewId &&
+        Number.isFinite(previewViewportWidth) &&
+        previewViewportWidth !== layout.printableW
+
+      if (!activePreviewId || shouldRefreshPreview) {
         const generatedPreviewId = await withSlowNotice('Подготовка конвертации', () =>
           sharedConvertService.streamPreview(
             safeUrl,
@@ -169,6 +178,7 @@ export function useUrlToPdf() {
         if (!generatedPreviewId) throw new Error('Не удалось подготовить скрытый предпросмотр')
         activePreviewId = generatedPreviewId
         setPreviewId(generatedPreviewId)
+        setPreviewViewportWidth(layout.printableW)
       }
 
       const blob = await withSlowNotice('Конвертация PDF', () =>
@@ -179,7 +189,7 @@ export function useUrlToPdf() {
           headerFooter,
         }),
       )
-      setPdfPreview(URL.createObjectURL(blob)); setPreviewHtml(null); setPreviewId(null); showToast('PDF успешно создан')
+      setPdfPreview(URL.createObjectURL(blob)); setPreviewHtml(null); setPreviewId(null); setPreviewViewportWidth(null); showToast('PDF успешно создан')
     } catch (error) {
       showToast(getConvertErrorMessage(error, 'Не удалось создать PDF'), 'err')
     }
