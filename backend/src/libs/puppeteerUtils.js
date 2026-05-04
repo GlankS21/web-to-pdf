@@ -8,9 +8,11 @@ const puppeteer = puppeteerExtra;
 const DEFAULT_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 
-const MAX_CONCURRENT_BROWSERS = Math.max(1, Number.parseInt(process.env.MAX_CONCURRENT_BROWSERS || '4', 10));
+export const MAX_CONCURRENT_BROWSERS = Math.max(1, Number.parseInt(process.env.MAX_CONCURRENT_BROWSERS || '4', 10));
 let activeBrowsers = 0;
 const browserWaitQueue = [];
+
+const SLOT_WAIT_TIMEOUT_MS = 25_000;
 
 const acquireBrowserSlot = async () => {
   if (activeBrowsers < MAX_CONCURRENT_BROWSERS) {
@@ -18,7 +20,12 @@ const acquireBrowserSlot = async () => {
     return;
   }
 
-  await new Promise(resolve => browserWaitQueue.push(resolve));
+  await Promise.race([
+    new Promise(resolve => browserWaitQueue.push(resolve)),
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('Server is busy — all browser slots occupied. Please try again shortly.')), SLOT_WAIT_TIMEOUT_MS)
+    ),
+  ]);
   activeBrowsers += 1;
 };
 
@@ -140,6 +147,10 @@ export const withBrowser = async (fn, { extraArgs = [], viewport } = {}) => {
   }
 };
 
+// Maximum time to wait for networkidle2 — many SPAs (chat widgets, polling, analytics)
+// never reach idle, so we cap this well below the overall frontend timeout (120 s).
+const NETWORKIDLE_TIMEOUT_MS = 22_000;
+
 export const loadPage = async (page, url, { timeout = 60_000, fast = false, log } = {}) => {
   const _log = (msg) => { console.log(msg); log?.(msg); };
 
@@ -150,12 +161,12 @@ export const loadPage = async (page, url, { timeout = 60_000, fast = false, log 
   });
 
   try {
-    await page.goto(url, { waitUntil: fast ? 'load' : 'networkidle2', timeout: fast ? 25_000 : timeout });
+    await page.goto(url, { waitUntil: fast ? 'load' : 'networkidle2', timeout: fast ? 25_000 : NETWORKIDLE_TIMEOUT_MS });
     _log(fast ? '[load] load' : '[load] networkidle2');
   } catch {
     _log('[load] timeout, fallback to domcontentloaded');
     try {
-      await page.goto(url, { waitUntil: 'domcontentloaded', timeout: fast ? 20_000 : timeout });
+      await page.goto(url, { waitUntil: 'domcontentloaded', timeout: fast ? 20_000 : Math.min(timeout, 25_000) });
       _log('[load] domcontentloaded');
     } catch (e) {
       _log('[load] navigation failed: ' + e.message);
@@ -212,3 +223,104 @@ export const loadPage = async (page, url, { timeout = 60_000, fast = false, log 
 };
 
 export const gotoPage = (page, url, opts) => loadPage(page, url, opts);
+
+// ========== Tiện ích thời gian ==========
+export const waitMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// ========== Scroll toàn trang để trigger lazy-loaded content ==========
+export const autoScroll = async (page) => {
+  await Promise.race([
+    page.evaluate(async () => {
+      await new Promise((resolve) => {
+        let total = 0;
+        const step = Math.floor((window.innerHeight || 600) * 0.8) || 300;
+        const timer = setInterval(() => {
+          window.scrollBy(0, step);
+          total += step;
+          if (total >= document.body.scrollHeight) {
+            clearInterval(timer);
+            window.scrollTo(0, 0);
+            resolve();
+          }
+        }, 120);
+        setTimeout(() => { clearInterval(timer); window.scrollTo(0, 0); resolve(); }, 14_000);
+      });
+    }),
+    waitMs(15_000),
+  ]).catch(() => {});
+};
+
+// ========== Đợi ảnh pending sau scroll ==========
+export const waitForImages = async (page) => {
+  await Promise.race([
+    page.evaluate(() => {
+      const pending = Array.from(document.images).filter(img => !img.complete);
+      if (!pending.length) return;
+      return Promise.all(pending.map(img => new Promise(r => { img.onload = img.onerror = r; })));
+    }),
+    waitMs(8_000),
+  ]).catch(() => {});
+};
+
+// ========== Capture HTML trang để dùng trong iframe preview ==========
+export const capturePageHtml = async (page, url, { log = console.log } = {}) => {
+  log(`[capture] ${url}`);
+  await gotoPage(page, url, { log });
+
+  await page.evaluate((baseUrl) => {
+    document.querySelectorAll('base').forEach((el) => el.remove());
+    const base = document.createElement('base');
+    base.href = baseUrl;
+    document.head.insertBefore(base, document.head.firstChild);
+  }, url).catch(() => {});
+
+  await page.evaluate(async () => {
+    const toDataUrl = (blob) => new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.readAsDataURL(blob);
+    });
+
+    const fontRules = [];
+    for (const sheet of document.styleSheets) {
+      try {
+        for (const rule of sheet.cssRules) {
+          if (rule instanceof CSSFontFaceRule) fontRules.push(rule.cssText);
+        }
+      } catch {}
+    }
+
+    if (!fontRules.length) return;
+
+    const inlined = [];
+    for (const rule of fontRules) {
+      let css = rule;
+      const matches = [...rule.matchAll(/url\(['"]?([^'")]+)['"]?\)/g)];
+      for (const [full, rawUrl] of matches) {
+        if (!rawUrl || rawUrl.startsWith('data:') || rawUrl.startsWith('blob:')) continue;
+        try {
+          const abs = new URL(rawUrl, document.baseURI).href;
+          const resp = await fetch(abs);
+          if (!resp.ok) continue;
+          const blob = await resp.blob();
+          const dataUrl = await toDataUrl(blob);
+          css = css.replace(full, `url('${dataUrl}')`);
+        } catch {}
+      }
+      inlined.push(css);
+    }
+
+    if (!inlined.length) return;
+    let style = document.getElementById('__preview_inlined_fonts__');
+    if (!style) {
+      style = document.createElement('style');
+      style.id = '__preview_inlined_fonts__';
+      document.head.appendChild(style);
+    }
+    style.textContent = inlined.join('\n');
+  }).catch(() => {});
+
+  await page.evaluate(() => document.fonts?.ready || Promise.resolve()).catch(() => {});
+
+  return page.content();
+};

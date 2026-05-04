@@ -35,7 +35,7 @@ export const setPreview = (html, ttlMs = 10 * 60_000) => {
 export const getPreviewHtml = (previewId) => previewCache.get(previewId) ?? null;
 
 const pageCache = new Map();
-const PAGE_TTL  = 15 * 60_000;
+const PAGE_TTL  = 8 * 60_000;
 
 // ========== lưu cache của page đã load  ==========
 const getSessionStore = (memoryMap, sessionId) => {
@@ -112,12 +112,24 @@ export const removePageCache = async (previewId) => {
   pageCache.delete(previewId);
 };
 
+export const evictPageCacheIfNeeded = async (maxSize) => {
+  if (pageCache.size < maxSize) return;
+  const oldestKey = pageCache.keys().next().value;
+  if (oldestKey) await removePageCache(oldestKey);
+};
+
 export const saveSelectors = (sessionId, url, selectors) => {
-  if (!sessionId || !selectors?.length) return;
+  if (!sessionId) return;
 
   const pattern = toUrlPattern(url);
   const hostPattern = domainKey(url);
   const store = getSessionStore(selectorMemory, sessionId);
+
+  if (!selectors?.length) {
+    // Xóa selectors đã lưu khi user bỏ hết block
+    store.delete(pattern);
+    return;
+  }
 
   store.set(pattern, [...selectors]);
 
@@ -151,4 +163,19 @@ export const getSavedHeaderFooter = (sessionId, url) => {
   if (!sessionId) return null;
   const pattern = toUrlPattern(url);
   return peekSessionStore(headerFooterMemory, sessionId)?.get(pattern) ?? null;
+};
+
+// ========== Нормализация заблокированных селекторов ==========
+export const resolveBlockedSelectors = (sessionId, url, blockedSelectors) => {
+  const normalize = (sels) => [...new Set(
+    (Array.isArray(sels) ? sels : [])
+      .filter((s) => typeof s === 'string')
+      .map((s) => s.trim())
+      .filter(Boolean)
+  )];
+  // Nếu client gửi tường minh array (kể cả rỗng) → dùng đúng giá trị đó, không fallback
+  if (Array.isArray(blockedSelectors)) return normalize(blockedSelectors);
+  // Không gửi gì (null/undefined) → dùng selectors đã lưu
+  if (!sessionId || !url) return [];
+  return normalize(getSavedSelectors(sessionId, url));
 };

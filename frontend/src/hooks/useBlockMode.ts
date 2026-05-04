@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { isSafeSelector } from '@/lib/security'
 
 // loại bỏ id class
@@ -9,7 +9,7 @@ function isDynamic(v: string) {
 const BLOCK_ROOT_HINT = /(cookie|consent|gdpr|popup|modal|dialog|overlay|banner|dropdown|menu|listbox|select|accordion|drawer|sheet|popover|tooltip|notice|alert|panel|submenu|portal)/i
 const ROOT_ROLES = new Set(['dialog', 'alertdialog', 'menu', 'listbox', 'tooltip', 'navigation', 'combobox', 'tablist', 'tabpanel'])
 const GENERIC_TAGS = new Set(['html', 'body', 'main', 'article', 'section'])
-const SOURCE_ATTR = 'data-pdf-block-source'
+const BLOCK_STYLE_ID = '__pdf_block_rules'
 
 // tạo css selector
 function generateSelector(el: HTMLElement, doc: Document): string {
@@ -72,87 +72,20 @@ function findBlockRoot(el: HTMLElement, doc: Document): HTMLElement {
   return fallback || el
 }
 
-function collectControlledElements(source: HTMLElement, doc: Document): HTMLElement[] {
-  const result = new Set<HTMLElement>()
-
-  const addMatches = (selector: string) => {
-    if (!selector) return
-    try {
-      doc.querySelectorAll(selector).forEach(node => {
-        if (node instanceof HTMLElement) result.add(node)
-      })
-    } catch {}
+// Write all blocked selectors as CSS rules into a <style> tag in the iframe.
+// This avoids per-element inline-style manipulation so undo/reset always
+// restores the element's original display (inline or cascaded).
+function syncBlockStyle(doc: Document, selectors: string[]) {
+  let style = doc.getElementById(BLOCK_STYLE_ID) as HTMLStyleElement | null
+  if (!style) {
+    style = doc.createElement('style')
+    style.id = BLOCK_STYLE_ID
+    doc.head?.appendChild(style)
   }
-
-  const addIdRefs = (rawValue: string) => {
-    rawValue
-      .split(/\s+/)
-      .map(token => token.trim())
-      .filter(Boolean)
-      .forEach(token => addMatches(`#${CSS.escape(token.replace(/^#/, ''))}`))
-  }
-
-  ;['aria-controls', 'data-target', 'data-bs-target'].forEach(attr => {
-    const rawValue = source.getAttribute(attr)
-    if (!rawValue) return
-    const normalized = rawValue.trim()
-    if (!normalized) return
-    if (/^[#.\[]/.test(normalized)) {
-      addMatches(normalized)
-      return
-    }
-    addIdRefs(normalized)
-  })
-
-  const href = source.getAttribute('href')
-  if (href?.startsWith('#') && href.length > 1) addIdRefs(href)
-  if (source.id && !isDynamic(source.id)) addMatches(`[aria-labelledby~="${CSS.escape(source.id)}"]`)
-
-  if (source.getAttribute('aria-expanded') === 'true') {
-    const sibling = source.nextElementSibling
-    if (sibling instanceof HTMLElement) result.add(sibling)
-  }
-
-  return Array.from(result)
-}
-
-function resolveBlockedElements(doc: Document, selector: string): HTMLElement[] {
-  const targets = new Set<HTMLElement>()
-  try {
-    doc.querySelectorAll(selector).forEach(node => {
-      if (!(node instanceof HTMLElement)) return
-      const root = findBlockRoot(node, doc)
-      targets.add(root)
-      collectControlledElements(node, doc).forEach(related => targets.add(findBlockRoot(related, doc)))
-      if (root !== node) {
-        collectControlledElements(root, doc).forEach(related => targets.add(findBlockRoot(related, doc)))
-      }
-    })
-  } catch {}
-  return Array.from(targets)
-}
-
-function markBlockedElement(el: HTMLElement, source: string) {
-  el.style.setProperty('display', 'none', 'important')
-  el.setAttribute('data-pdf-blocked', 'true')
-  el.setAttribute(SOURCE_ATTR, source)
-  el.classList.add('iframe-blocked')
-}
-
-function clearBlockedElements(doc: Document) {
-  doc.querySelectorAll('[data-pdf-blocked]').forEach(node => {
-    if (!(node instanceof HTMLElement)) return
-    node.style.removeProperty('display')
-    node.removeAttribute('data-pdf-blocked')
-    node.removeAttribute(SOURCE_ATTR)
-    node.classList.remove('iframe-blocked')
-  })
-}
-
-function applyBlockedSelector(doc: Document, selector: string): number {
-  const targets = resolveBlockedElements(doc, selector)
-  targets.forEach(node => markBlockedElement(node, selector))
-  return targets.length
+  style.textContent = selectors
+    .filter(isSafeSelector)
+    .map(sel => `${sel}{display:none!important}`)
+    .join('\n')
 }
 
 function pickBlockSelector(el: HTMLElement, doc: Document): string {
@@ -165,10 +98,29 @@ export function useBlockMode(
   previewHtml: string | null,
   bindKey?: string,
 ) {
-  const [isBlockMode, setIsBlockMode]       = useState(false)
+  const [isBlockMode, setIsBlockMode]           = useState(false)
   const [blockedSelectors, setBlockedSelectors] = useState<string[]>([])
+  // Ref so the click handler always reads the latest list without stale closure.
+  const blockedSelectorsRef = useRef(blockedSelectors)
+  useEffect(() => { blockedSelectorsRef.current = blockedSelectors }, [blockedSelectors])
 
-  // attach/detach click & hover listeners inside iframe
+  // Sync blocked selectors as CSS rules into the iframe.
+  // Removing a selector from the list removes the CSS rule → element's own display
+  // (whether from stylesheet or inline) takes back over → reliably visible again.
+  useEffect(() => {
+    const iframe = iframeRef.current
+    if (!iframe || !previewHtml) return
+    const apply = () => {
+      const doc = iframe.contentDocument
+      if (!doc?.head) return
+      syncBlockStyle(doc, blockedSelectors)
+    }
+    apply()
+    iframe.addEventListener('load', apply)
+    return () => iframe.removeEventListener('load', apply)
+  }, [iframeRef, blockedSelectors, previewHtml, bindKey])
+
+  // Attach/detach hover-highlight + click-to-block listeners inside the iframe.
   useEffect(() => {
     const iframe = iframeRef.current
     if (!iframe || !previewHtml) return
@@ -178,7 +130,7 @@ export function useBlockMode(
       if (!doc.getElementById('__block_mode_styles')) {
         const s = doc.createElement('style')
         s.id = '__block_mode_styles'
-        s.textContent = `.iframe-hover-highlight{outline:2px solid #f00!important;outline-offset:1px!important;cursor:pointer!important;background:rgba(255,0,0,0.15)!important;z-index:999999!important}.iframe-blocked{display:none!important}`
+        s.textContent = `.iframe-hover-highlight{outline:2px solid #f00!important;outline-offset:1px!important;cursor:pointer!important;background:rgba(255,0,0,0.15)!important;z-index:999999!important}`
         doc.head?.appendChild(s)
       }
       const onMove = (e: MouseEvent) => {
@@ -193,16 +145,10 @@ export function useBlockMode(
         const t = e.target as HTMLElement
         const sel = pickBlockSelector(t, doc).trim()
         if (!sel || !isSafeSelector(sel)) return
-
-        // Hide immediately in iframe for responsive UX.
-        const matched = applyBlockedSelector(doc, sel)
-        if (matched === 0) {
-          const fallbackRoot = findBlockRoot(t, doc)
-          markBlockedElement(fallbackRoot, sel)
-          collectControlledElements(fallbackRoot, doc).forEach(node => markBlockedElement(node, sel))
-        }
-
-        setBlockedSelectors(prev => [...new Set([...prev, sel])])
+        const next = [...new Set([...blockedSelectorsRef.current, sel])]
+        // Apply immediately for instant visual feedback (before React re-render).
+        syncBlockStyle(doc, next)
+        setBlockedSelectors(next)
         t.classList.remove('iframe-hover-highlight')
       }
       doc.addEventListener('mousemove', onMove)
@@ -213,89 +159,15 @@ export function useBlockMode(
       }
     }
     let teardown: (() => void) | undefined
-    const onLoad = () => {
-      teardown?.()
-      teardown = setup() || undefined
-    }
-
+    const onLoad = () => { teardown?.(); teardown = setup() || undefined }
     iframe.addEventListener('load', onLoad)
     if (iframe.contentDocument?.readyState === 'complete') onLoad()
+    return () => { iframe.removeEventListener('load', onLoad); teardown?.() }
+  }, [iframeRef, previewHtml, isBlockMode, bindKey])
 
-    return () => {
-      iframe.removeEventListener('load', onLoad)
-      teardown?.()
-    }
-  }, [previewHtml, isBlockMode, bindKey])
-
-  // sync blocked selectors into iframe DOM
-  useEffect(() => {
-    const iframe = iframeRef.current
-    if (!iframe || !previewHtml) return
-    const apply = () => {
-      const doc = iframe.contentDocument
-      if (!doc?.body) return
-
-      const active = new Set(blockedSelectors)
-      doc.querySelectorAll(`[${SOURCE_ATTR}]`).forEach(node => {
-        if (!(node instanceof HTMLElement)) return
-        const source = node.getAttribute(SOURCE_ATTR) || ''
-        if (active.has(source)) return
-        node.style.removeProperty('display')
-        node.removeAttribute('data-pdf-blocked')
-        node.removeAttribute(SOURCE_ATTR)
-        node.classList.remove('iframe-blocked')
-      })
-
-      blockedSelectors.forEach(sel => {
-        if (!isSafeSelector(sel)) return
-        const matched = applyBlockedSelector(doc, sel)
-        if (matched > 0) return
-
-        // Keep elements already hidden for this selector if selector can't be resolved now.
-        const existing = doc.querySelectorAll(`[${SOURCE_ATTR}="${CSS.escape(sel)}"]`)
-        existing.forEach(node => {
-          if (!(node instanceof HTMLElement)) return
-          node.style.setProperty('display', 'none', 'important')
-          node.setAttribute('data-pdf-blocked', 'true')
-          node.classList.add('iframe-blocked')
-        })
-      })
-    }
-    const timer = setTimeout(apply, 100)
-    iframe.addEventListener('load', apply, { once: true })
-    return () => { clearTimeout(timer); iframe.removeEventListener('load', apply) }
-  }, [blockedSelectors, previewHtml, bindKey])
-
-  const unblockElements = (doc: Document, sel: string) => {
-    doc.querySelectorAll('[data-pdf-block-source]').forEach(node => {
-      if (!(node instanceof HTMLElement)) return
-      if (node.getAttribute(SOURCE_ATTR) !== sel) return
-      node.classList.remove('iframe-blocked')
-      node.style.removeProperty('display')
-      node.removeAttribute('data-pdf-blocked')
-      node.removeAttribute(SOURCE_ATTR)
-    })
-  }
-
-  const handleUndo = () => {
-    if (!blockedSelectors.length) return
-    const last = blockedSelectors[blockedSelectors.length - 1]
-    setBlockedSelectors(prev => prev.slice(0, -1))
-    const doc = iframeRef.current?.contentDocument
-    if (doc) unblockElements(doc, last)
-  }
-
-  const handleReset = () => {
-    const doc = iframeRef.current?.contentDocument
-    if (doc) clearBlockedElements(doc)
-    setBlockedSelectors([])
-  }
-
-  const removeSelector = (sel: string) => {
-    const doc = iframeRef.current?.contentDocument
-    if (doc) unblockElements(doc, sel)
-    setBlockedSelectors(prev => prev.filter(s => s !== sel))
-  }
+  const handleUndo    = () => setBlockedSelectors(prev => prev.slice(0, -1))
+  const handleReset   = () => setBlockedSelectors([])
+  const removeSelector = (sel: string) => setBlockedSelectors(prev => prev.filter(s => s !== sel))
 
   return {
     isBlockMode, setIsBlockMode,
