@@ -273,7 +273,7 @@ const PreviewArea: React.FC<Props> = ({
         </div>
       ) : resultUrl ? (
         resultType === 'pdf'
-          ? <embed src={resultUrl} type="application/pdf" style={{ height: '100%', width: '100%', display: 'block' }} />
+          ? <iframe src={resultUrl} style={{ height: '100%', width: '100%', border: 'none', display: 'block' }} />
           : (
             <div className="preview-image-result-wrap">
               <div className="preview-image-result-stage">
