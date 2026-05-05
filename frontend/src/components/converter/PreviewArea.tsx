@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react'
-import { Ban, Undo, Download, FileText, Image as ImageIcon, Info } from 'lucide-react'
+import { Ban, Undo, Download, FileText, Image as ImageIcon} from 'lucide-react'
 import type { PdfLayout } from '@/hooks/useUrlToPdf'
 
 interface Props {
