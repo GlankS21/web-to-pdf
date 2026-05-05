@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { pdfConvertService } from '@/services/convert/pdfConvertService'
 import { CONVERT_SLOW_WARNING_MS, getConvertErrorMessage } from '@/services/convert/errorUtils'
 import { sanitizeFilename, validateHtmlContent } from '@/lib/security'
+import { useResponsiveSettingsOpen } from './useResponsiveSettingsOpen'
 import type { HeaderFooterConfig, PdfSettings } from '@/types/convert'
 
 type MediaItem = { type: 'img'; src: string } | { type: 'svg'; content: string }
@@ -23,9 +24,7 @@ export function useHtmlToPdf() {
   const [pdfPreview, setPdfPreview]   = useState<string | null>(null)
   const [options, setOptions]         = useState<PdfSettings>(HTML_PDF_DEFAULT_SETTINGS)
   const [headerFooter, setHeaderFooter] = useState<HeaderFooterConfig>(HTML_HF_DEFAULT)
-  const [settingsOpen, setSettingsOpen] = useState(() => {
-    return typeof window !== 'undefined' ? window.innerWidth >= 1200 : true
-  })
+  const { settingsOpen, setSettingsOpen } = useResponsiveSettingsOpen()
 
   const showToast = (msg: string, type: 'ok' | 'err' = 'ok') => {
     if (type === 'err') {

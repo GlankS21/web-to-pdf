@@ -653,6 +653,7 @@ input, select, textarea { font-family: inherit; }
   padding: 8px 0;
   font-size: 14px;
   color: var(--black);
+  min-width: 250px;
 }
 
 .content-url-input::placeholder {
@@ -733,7 +734,7 @@ input, select, textarea { font-family: inherit; }
   flex-direction: column;
   overflow: hidden;
   height: 100%;
-  min-height: 0;
+  min-height: 600px;
   min-width: 0;
 }
 
@@ -777,12 +778,6 @@ input, select, textarea { font-family: inherit; }
 
 .preview-empty-svg {
   opacity: 0.18; 
-}
-
-.preview-empty-hint {
-  gap: 6px;
-  font-size: 11px;
-  color: var(--gray-text);
 }
 
 /* HTML textarea + upload zone */
@@ -846,7 +841,21 @@ input, select, textarea { font-family: inherit; }
 .content-step-card > h3, .content-step-title{
   font-weight: 600;
 }
-
+/* --- About --- */
+.about-content{
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  padding: 52px 0;
+}
+.about-content > section{
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.about-content > section > ul > li{
+  padding: 8px 0;
+}
 /* --- FAQ --- */
 .content-faq {
   display: flex;
@@ -904,7 +913,6 @@ input, select, textarea { font-family: inherit; }
 .content-faq-ans > p {
   padding: 8px 16px; 
 }
-
 /* ═══════════════════════════════════════════
    History Page  (hs-*)
    ═══════════════════════════════════════════ */
@@ -1269,6 +1277,10 @@ input, select, textarea { font-family: inherit; }
 }
 
 @media (max-width: 860px) {
+  h1 { font-size: 24px; }
+  h2 { font-size: 20px; line-height: 32px;}
+  h3 { font-size: 16px; line-height: 20px;}
+  p { font-size: 12px; line-height: 20px;}
   .content-steps-grid{
     grid-template-columns: repeat(2, 1fr);
   }
@@ -1281,8 +1293,12 @@ input, select, textarea { font-family: inherit; }
     padding: 0 36px;
   }
 
-  .footer-left, .footer-right{
-    gap: 10px;
+  .footer-left{
+    display: none;
+  }
+
+  .footer-right{
+    justify-content: space-between;
   }
 
   .nav-toggle {
@@ -1351,30 +1367,6 @@ input, select, textarea { font-family: inherit; }
   .cvt-faq         { grid-template-columns: 1fr; }
 }
 
-@media (max-width: 480px) {
-  .content-center{
-    max-width: 100%;
-    padding: 20px;
-  }
-  .logo{
-    display: none;
-  }
-  .auth-content-item{
-    width: 100%;
-  }
-  .auth-form{
-    width: 100%;
-    min-width: 0;
-  }
-  .footer-left{
-    display: none;
-  }
-  .footer-right{
-    justify-content: space-between;
-  }
-  .cvt-center      { padding: 12px 12px 48px; }
-  .cvt-steps-grid  { grid-template-columns: 1fr; }
-}
 
 .not-found-wrap {
   flex: 1;
@@ -1414,6 +1406,26 @@ input, select, textarea { font-family: inherit; }
 }
 
 @media (max-width: 640px) {
+  .content-hero{
+    padding: 20px 0;
+  }
+
+  .content-input{
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .content-url{
+    grid-column: 1 / span 2;
+  }
+
+  .btn-primary, .btn-secondart, .btn-tertiary {
+    gap: 6px;
+    font-size: 12px;
+  }
+
   .not-found-code {
     font-size: 48px;
   }
@@ -1429,6 +1441,35 @@ input, select, textarea { font-family: inherit; }
   .not-found-actions a {
     width: 100%;
   }
+
+  .footer{
+    height: auto;
+    padding: 16px 20px;
+  }
+  .footer-right{
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 480px) {
+  .content-center{
+    max-width: 100%;
+    padding: 20px;
+  }
+  .logo{
+    display: none;
+  }
+  .auth-content-item{
+    width: 100%;
+  }
+  .auth-form{
+    width: 100%;
+    min-width: 0;
+  }
+  
+  .cvt-center      { padding: 12px 12px 48px; }
+  .cvt-steps-grid  { grid-template-columns: 1fr; }
 }
 
 @theme inline {

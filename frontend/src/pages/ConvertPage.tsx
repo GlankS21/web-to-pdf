@@ -36,7 +36,7 @@ const ConvertPage: React.FC = () => {
       title={<>Преобразуйте любую веб-страницу<br />в PDF-документ</>}
       subtitle="Вставьте URL, настройте макет, скройте лишние элементы и экспортируйте аккуратный PDF за секунды."
       url={url} urlError={urlError} loading={loading}
-      previewLabel="Редактировать PDF" convertLabel="Конвертировать"
+      previewLabel="Редактировать" convertLabel="Конвертировать"
       previewLoadingKey="preview" convertLoadingKey="pdf"
       onUrlChange={handleUrlChange}
       onPreview={handleLoadPreview}

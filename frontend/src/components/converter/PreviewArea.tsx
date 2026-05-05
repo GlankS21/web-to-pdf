@@ -27,11 +27,7 @@ const EmptyStatePdf = () => (
   <div className="preview-empty">
     <FileText className="preview-empty-svg" size={96} strokeWidth={1.5} />
     <p style={{fontWeight: '600'}}>Предпросмотр пока недоступен</p>
-    <p className="desc" style={{maxWidth: '372px'}}>Введите URL выше, затем нажмите <strong>Редактировать PDF</strong>, чтобы просмотреть страницу, или <strong>Конвертировать</strong> для прямого экспорта.</p>
-    <div className="preview-empty-hint">
-      <Info size={12} strokeWidth={1.5} style={{ display: 'inline-block', marginRight: 4 }} />
-      Настройки всегда отображаются слева
-    </div>
+    <p className="desc" style={{maxWidth: '372px'}}>Введите URL выше, затем нажмите <strong>Редактировать</strong>, чтобы просмотреть страницу, или <strong>Конвертировать</strong> для прямого экспорта.</p>
   </div>
 )
 
@@ -39,11 +35,7 @@ const EmptyStateImage = () => (
   <div className="preview-empty">
     <ImageIcon className="preview-empty-svg" size={96} strokeWidth={1.5} />
     <p style={{fontWeight: '600'}}>Скриншот пока недоступен</p>
-    <p className="desc" style={{maxWidth: '372px'}}>Введите URL и нажмите <strong>Предпросмотр</strong> для проверки, либо <strong>Сделать снимок</strong> для захвата сразу.</p>
-    <div className="preview-empty-hint">
-      <Info size={12} strokeWidth={1.5} style={{ display: 'inline-block', marginRight: 4 }} />
-      Формат и качество настраиваются слева
-    </div>
+    <p className="desc" style={{maxWidth: '372px'}}>Введите URL выше, затем нажмите <strong>Редактировать</strong>, чтобы просмотреть страницу, или <strong>Сделать снимок</strong> для захвата сразу.</p>
   </div>
 )
 
@@ -98,7 +90,6 @@ const PreviewArea: React.FC<Props> = ({
       }
 
       const syncSize = () => {
-        // Use iframe viewport width to avoid shrinking caused by off-canvas elements
         const w = Math.max(
           iframeRef.current?.contentWindow?.innerWidth || 0,
           doc.documentElement.clientWidth || 0,
@@ -221,23 +212,10 @@ const PreviewArea: React.FC<Props> = ({
         </div>
       ) : previewHtml ? (
         <div className="preview-a4-outer" ref={outerRef}>
-          {/* scale-compensating wrapper so scroll height is correct */}
-          <div style={{
-            margin: `${sideGutter}px auto`,
-            width: paperW * scale,
-            height: pageNaturalH * scale,
-            flexShrink: 0,
-            overflow: 'hidden',
-          }}>
+          <div style={{ margin: `${sideGutter}px auto`, width: paperW * scale, height: pageNaturalH * scale, flexShrink: 0, overflow: 'hidden',}}>
             <div
               className="preview-a4-page"
-              style={{
-                position: 'relative',
-                width: paperW,
-                overflow: 'hidden',
-                transformOrigin: 'top left',
-                transform: `scale(${scale})`,
-              }}
+              style={{ position: 'relative', width: paperW, overflow: 'hidden', transformOrigin: 'top left', transform: `scale(${scale})`,}}
             >
               {isBlockMode && <div className="preview-block-overlay" />}
               <div style={{ paddingTop: mTop, paddingBottom: mBottom }}>
@@ -256,15 +234,7 @@ const PreviewArea: React.FC<Props> = ({
                   sandbox="allow-same-origin"
                   scrolling="yes"
                   onLoad={handleIframeLoad}
-                  style={{
-                    display: 'block',
-                    width: iframeContentW,
-                    height: iframeViewportH,
-                    border: 'none',
-                    overflow: 'auto',
-                    transform: `scale(${iframeFitScale})`,
-                    transformOrigin: 'top left',
-                  }}
+                  style={{ display: 'block', width: iframeContentW, height: '100%', border: 'none', overflow: 'auto', transform: `scale(${iframeFitScale})`, transformOrigin: 'top left',}}
                 />
                 </div>
               </div>
@@ -273,7 +243,7 @@ const PreviewArea: React.FC<Props> = ({
         </div>
       ) : resultUrl ? (
         resultType === 'pdf'
-          ? <iframe src={resultUrl} style={{ height: '100%', width: '100%', border: 'none', display: 'block' }} />
+          ? <iframe src={resultUrl} style={{ display: 'block', width: '100%', height: iframeViewportH, border: 'none', overflow: 'auto', transform: `scale(${iframeFitScale})`, transformOrigin: 'top left',}}/>
           : (
             <div className="preview-image-result-wrap">
               <div className="preview-image-result-stage">

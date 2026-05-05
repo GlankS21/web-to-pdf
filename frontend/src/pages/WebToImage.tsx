@@ -8,7 +8,7 @@ import FaqSection from '../components/converter/FaqSection'
 import { useUrlToImage } from '../hooks/useUrlToImage'
 
 const STEPS = [
-  { num: '01', title: 'Вставьте URL', desc: 'Введите URL страницы, которую хотите снять, и нажмите «Предпросмотр».' },
+  { num: '01', title: 'Вставьте URL', desc: 'Введите URL страницы, которую хотите снять, и нажмите «Редактировать».' },
   { num: '02', title: 'Настройте параметры', desc: 'Выберите формат изображения (PNG, JPEG, WebP), задайте размеры и качество.' },
   { num: '03', title: 'Отредактируйте элементы', desc: 'Нажмите «Режим блокировки», чтобы скрыть лишние элементы перед снимком.' },
   { num: '04', title: 'Скачайте файл', desc: 'Нажмите «Сделать снимок» и скачайте качественный скриншот за секунды.' },
@@ -36,7 +36,7 @@ const WebToImagePage: React.FC = () => {
       title={<>Сделайте скриншот любой веб-страницы<br />в виде изображения</>}
       subtitle="Введите URL и получите скриншот всей страницы в формате PNG, JPEG или WebP."
       url={url} urlError={urlError} loading={loading}
-      previewLabel="Предпросмотр" convertLabel="Сделать снимок"
+      previewLabel="Редактировать" convertLabel="Сделать снимок"
       previewLoadingKey="preview" convertLoadingKey="capture"
       captureMode
       onUrlChange={handleUrlChange}

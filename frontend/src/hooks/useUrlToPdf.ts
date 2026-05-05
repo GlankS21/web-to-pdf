@@ -5,6 +5,7 @@ import { pdfConvertService } from '@/services/convert/pdfConvertService'
 import { CONVERT_SLOW_WARNING_MS, getConvertErrorMessage } from '@/services/convert/errorUtils'
 import { validateUrl, sanitizeFilename, isSafeSelector } from '@/lib/security'
 import { useBlockMode } from './useBlockMode'
+import { useResponsiveSettingsOpen } from './useResponsiveSettingsOpen'
 import type { HeaderFooterConfig, PdfSettings } from '@/types/convert'
 
 const PAPER_W_PX: Record<string, number> = { A4: 794, A3: 1123, Letter: 816, Legal: 816 }
@@ -49,9 +50,7 @@ export function useUrlToPdf() {
   const [logs, setLogs]                             = useState<string[]>([])
   const [options, setOptions]                       = useState<PdfSettings>(PDF_DEFAULT_SETTINGS)
   const [headerFooter, setHeaderFooter]             = useState<HeaderFooterConfig>(HF_DEFAULT)
-  const [settingsOpen, setSettingsOpen]             = useState(() => {
-    return typeof window !== 'undefined' ? window.innerWidth >= 1200 : true
-  })
+  const { settingsOpen, setSettingsOpen }           = useResponsiveSettingsOpen()
 
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const layoutBindKey = `${options.format}|${options.landscape ? 'L' : 'P'}|${options.marginTop}|${options.marginRight}|${options.marginBottom}|${options.marginLeft}`

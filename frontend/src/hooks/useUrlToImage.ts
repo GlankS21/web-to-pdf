@@ -5,6 +5,7 @@ import { imageConvertService } from '@/services/convert/imageConvertService'
 import { CONVERT_SLOW_WARNING_MS, getConvertErrorMessage } from '@/services/convert/errorUtils'
 import { validateUrl, sanitizeFilename, isSafeSelector } from '@/lib/security'
 import { useBlockMode } from './useBlockMode'
+import { useResponsiveSettingsOpen } from './useResponsiveSettingsOpen'
 import type { ImageSettings } from '@/types/convert'
 import type { ConvertImagePayload } from '@/services/convert/imageConvertService'
 
@@ -23,9 +24,7 @@ export function useUrlToImage() {
   const [suggestedSelectors, setSuggestedSelectors] = useState<string[]>([])
   const [logs, setLogs]               = useState<string[]>([])
   const [options, setOptions]         = useState<ImageSettings>(IMAGE_DEFAULT_SETTINGS)
-  const [settingsOpen, setSettingsOpen] = useState(() => {
-    return typeof window !== 'undefined' ? window.innerWidth >= 1200 : true
-  })
+  const { settingsOpen, setSettingsOpen } = useResponsiveSettingsOpen()
 
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const blockMode = useBlockMode(iframeRef, previewHtml)
@@ -79,7 +78,7 @@ export function useUrlToImage() {
     if (!sels.length) return
     blockMode.setBlockedSelectors(prev => [...new Set([...prev, ...sels.filter(isSafeSelector)])])
     setSuggestedSelectors([])
-  }, [suggestedSelectors])
+  }, [suggestedSelectors, blockMode])
 
   useEffect(() => {
     if (previewHtml && suggestedSelectors.length) applySuggested()
