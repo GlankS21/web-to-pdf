@@ -3,6 +3,7 @@ export const ERROR_CATALOG = {
   INVALID_INPUT:      { status: 400, code: 'INVALID_INPUT',      retryable: false },
   INVALID_URL:        { status: 400, code: 'INVALID_URL',        retryable: false },
   PREVIEW_EXPIRED:    { status: 410, code: 'PREVIEW_EXPIRED',    retryable: false },
+  SITE_BLOCKED:       { status: 403, code: 'SITE_BLOCKED',       retryable: false },
   CONVERSION_TIMEOUT: { status: 504, code: 'CONVERSION_TIMEOUT', retryable: true, retryAfterMs: 2000 },
   CONVERSION_FAILED:  { status: 500, code: 'CONVERSION_FAILED',  retryable: false },
 };
@@ -26,6 +27,10 @@ export const toApiErrorPayload = (type, message, fallbackError = 'Conversion fai
 export const classifyConvertError = (error, fallbackMessage = 'Unexpected conversion error') => {
   const message = error?.message || fallbackMessage;
   const lower = String(message).toLowerCase();
+
+  if (lower.includes('site_blocked') || lower.includes('anti-bot') || lower.includes('cloudflare protection')) {
+    return toApiErrorPayload('SITE_BLOCKED', 'The target website blocked access from this server (Cloudflare / anti-bot protection)');
+  }
 
   if (
     lower.includes('preview expired')

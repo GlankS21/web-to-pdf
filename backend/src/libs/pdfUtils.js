@@ -69,11 +69,6 @@ export const prepareLivePageForPdf = async (page, {
       });
     }, blockedSelectors);
   }
-
-  // Hide font specimen elements injected by Tilda/CMSes for font preloading.
-  // These contain repeated "mmMwWLliI0fiflO&1" / "word word word" strings and
-  // are normally invisible to users but get captured in screenshots because they
-  // extend the page's scrollHeight.
   await page.evaluate(() => {
     const FONT_SPECIMEN_RE = /^[\s\nmMwWLliI0fiflO&1]{4,}$/;
     const WORD_REPEAT_RE   = /^(\bword\b[\s]*){5,}$/i;

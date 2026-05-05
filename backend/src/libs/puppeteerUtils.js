@@ -79,7 +79,7 @@ export const launchBrowser = async ({ extraArgs = [] } = {}) => {
   const proxyUrl = process.env.PROXY_URL;
   try {
     const browser = await puppeteer.launch({
-      headless: 'new',
+      headless: true,
       args: [
         '--no-sandbox', '--disable-setuid-sandbox',
         '--disable-dev-shm-usage', '--disable-gpu',
@@ -147,8 +147,6 @@ export const withBrowser = async (fn, { extraArgs = [], viewport } = {}) => {
   }
 };
 
-// Maximum time to wait for networkidle2 — many SPAs (chat widgets, polling, analytics)
-// never reach idle, so we cap this well below the overall frontend timeout (120 s).
 const NETWORKIDLE_TIMEOUT_MS = 22_000;
 
 export const loadPage = async (page, url, { timeout = 60_000, fast = false, log } = {}) => {
@@ -219,6 +217,22 @@ export const loadPage = async (page, url, { timeout = 60_000, fast = false, log 
   } catch {}
 
   if (!fast) await new Promise(r => setTimeout(r, 600));
+
+  // Detect anti-bot / Cloudflare block pages
+  const blocked = await page.evaluate(() => {
+    const title = (document.title || '').toLowerCase();
+    const body = document.body?.innerText || '';
+    return (
+      title.includes('just a moment') ||
+      title.includes('attention required') ||
+      title.includes('access denied') ||
+      !!document.querySelector('#cf-wrapper, #challenge-form, .cf-error-code') ||
+      body.includes('This content is blocked') ||
+      body.includes('Enable JavaScript and cookies to continue')
+    );
+  }).catch(() => false);
+  if (blocked) throw new Error('SITE_BLOCKED: The target website blocked access from this server (anti-bot / Cloudflare protection). Try a different URL or use a proxy.');
+
   _log('[load] done');
 };
 
@@ -273,6 +287,24 @@ export const capturePageHtml = async (page, url, { log = console.log } = {}) => 
     base.href = baseUrl;
     document.head.insertBefore(base, document.head.firstChild);
   }, url).catch(() => {});
+
+  // Inline all external stylesheets so iframe srcDoc renders correctly without CORS
+  await page.evaluate(async () => {
+    const linkEls = Array.from(document.querySelectorAll('link[rel="stylesheet"][href]'));
+    for (const link of linkEls) {
+      try {
+        const href = link.href;
+        if (!href || href.startsWith('data:') || href.startsWith('blob:')) continue;
+        const resp = await fetch(href, { credentials: 'same-origin' });
+        if (!resp.ok) continue;
+        const css = await resp.text();
+        const style = document.createElement('style');
+        style.setAttribute('data-href', href);
+        style.textContent = css;
+        link.replaceWith(style);
+      } catch {}
+    }
+  }).catch(() => {});
 
   await page.evaluate(async () => {
     const toDataUrl = (blob) => new Promise((resolve) => {
