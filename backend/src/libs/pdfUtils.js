@@ -69,6 +69,43 @@ export const prepareLivePageForPdf = async (page, {
       });
     }, blockedSelectors);
   }
+
+  // Hide font specimen elements injected by Tilda/CMSes for font preloading.
+  // These contain repeated "mmMwWLliI0fiflO&1" / "word word word" strings and
+  // are normally invisible to users but get captured in screenshots because they
+  // extend the page's scrollHeight.
+  await page.evaluate(() => {
+    const FONT_SPECIMEN_RE = /^[\s\nmMwWLliI0fiflO&1]{4,}$/;
+    const WORD_REPEAT_RE   = /^(\bword\b[\s]*){5,}$/i;
+    const FONT_CHECKER_SELS = [
+      '.t-fonts-checker', '#t-fonts-checker',
+      '[class*="font-checker"]', '[class*="fontchecker"]',
+      '[class*="fonts-checker"]', '[id*="font-checker"]',
+      '[id*="fonts-checker"]',
+    ];
+
+    // 1. Hide by known selectors
+    FONT_CHECKER_SELS.forEach((sel) => {
+      try {
+        document.querySelectorAll(sel).forEach((el) => {
+          if (el instanceof HTMLElement) el.style.setProperty('display', 'none', 'important');
+        });
+      } catch {}
+    });
+
+    // 2. Hide by text content pattern (walk top-level body children only to avoid deep scan)
+    const hideIfSpecimen = (el) => {
+      if (!(el instanceof HTMLElement)) return;
+      const text = el.innerText?.trim() ?? '';
+      if (
+        (FONT_SPECIMEN_RE.test(text) || WORD_REPEAT_RE.test(text)) &&
+        text.length > 10
+      ) {
+        el.style.setProperty('display', 'none', 'important');
+      }
+    };
+    document.body?.childNodes?.forEach?.((node) => hideIfSpecimen(node));
+  }).catch(() => {});
 };
 
 // mutateLivePageForPdf -- inject base URL so relative assets resolve correctly
