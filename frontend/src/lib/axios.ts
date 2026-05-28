@@ -13,8 +13,6 @@ const api = axios.create({
 });
 
 if (import.meta.env.DEV) {
-  // Helps confirm requests are sent to expected backend.
-  // eslint-disable-next-line no-console
   console.info("[api] baseURL =", resolvedBaseURL);
 }
 

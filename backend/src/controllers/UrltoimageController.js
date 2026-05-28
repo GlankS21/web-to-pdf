@@ -1,8 +1,7 @@
-import fs from 'fs';
-import path from 'path';
 import crypto from 'crypto';
 import { withBrowser, gotoPage } from '../libs/puppeteerUtils.js';
-import { saveHistory, UPLOADS_DIR } from '../libs/fileutils.js';
+import { saveHistory } from '../libs/fileutils.js';
+import { uploadObject } from '../libs/storage.js';
 
 import { getPageCache, saveSelectors } from '../libs/convertmemory.js';
 
@@ -92,9 +91,9 @@ export const urlToImage = async (req, res) => {
     }, { viewport: { width, height } });
 
     if (req.user?._id) {
-      const filePath = path.join(UPLOADS_DIR, `${req.user._id}-${Date.now()}.${format}`);
-      await fs.promises.writeFile(filePath, imageBuffer);
-      await saveHistory(req.user._id, 'url-to-image', filename, filePath, url);
+      const fileKey = `${req.user._id}/${Date.now()}.${format}`;
+      await uploadObject(fileKey, imageBuffer, MIME[format]);
+      await saveHistory(req.user._id, 'url-to-image', filename, fileKey, url);
     }
 
     if (sessionId && url && blockedSelectors.length > 0) {

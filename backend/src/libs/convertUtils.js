@@ -62,6 +62,9 @@ export const validateHttpUrl = (rawUrl) => {
     if (!['http:', 'https:'].includes(parsed.protocol)) {
       return { ok: false, message: 'URL must start with http:// or https://' };
     }
+    if (!parsed.hostname || parsed.hostname.length < 2 || parsed.hostname.startsWith('.') || parsed.hostname.endsWith('.')) {
+      return { ok: false, message: 'URL must have a valid hostname' };
+    }
     if (rawUrl.length > 2048) {
       return { ok: false, message: 'URL is too long' };
     }

@@ -4,6 +4,7 @@ import { Clock, Download, AlertCircle } from 'lucide-react'
 import { useAuthStore } from '../stores/useAuthStore'
 import { historyService } from '../services/historyService'
 import NavBar from '../components/NavBar'
+import Footer from '../components/Footer'
 import type { HistoryItem } from '../types/convert'
 
 const TYPE_LABEL: Record<HistoryItem['type'], string> = {
@@ -165,6 +166,7 @@ const HistoryPage: React.FC = () => {
           </div>
         </div>
       </div>
+      <Footer />
     </div>
   )
 }

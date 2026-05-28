@@ -23,7 +23,11 @@ const conversionHistorySchema = new mongoose.Schema(
     },
     filePath: {
       type: String,
-      required: true,
+      default: null,
+    },
+    fileKey: {
+      type: String,
+      default: null,
     },
   },
   { timestamps: true }

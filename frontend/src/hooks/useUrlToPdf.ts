@@ -157,9 +157,6 @@ export function useUrlToPdf() {
       const safeOpts = { ...options, filename: sanitizeFilename(options.filename) }
       const layout = calcPdfLayout(options)
       setLogs([])
-
-      // Backend dùng trang Puppeteer đang sống từ cache — không cần gửi HTML
-      // Nếu chưa có preview, load ngầm trước rồi convert ngay
       let activePreviewId = previewId
       const shouldRefreshPreview =
         !!activePreviewId &&

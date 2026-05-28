@@ -1,7 +1,6 @@
-import fs from 'fs';
-import path from 'path';
 import { withBrowser } from '../libs/puppeteerUtils.js';
-import { saveHistory, UPLOADS_DIR } from '../libs/fileutils.js';
+import { uploadObject } from '../libs/storage.js';
+import { saveHistory } from '../libs/fileutils.js';
 import { saveSelectors, saveHeaderFooter } from '../libs/convertmemory.js';
 import { buildHeaderTemplate, buildFooterTemplate } from '../libs/pdftemplates.js';
 import { MOBILE_H, MM_TO_PX, PAPER_W, PAPER_H } from '../libs/pdfUtils.js';
@@ -46,9 +45,9 @@ export const htmlToPdf = async (req, res) => {
     }
 
     if (req.user?._id) {
-      const filePath = path.join(UPLOADS_DIR, `${req.user._id}-${Date.now()}.pdf`);
-      await fs.promises.writeFile(filePath, pdfBuffer);
-      await saveHistory(req.user._id, 'html-to-pdf', filename, filePath, sourceUrl);
+      const fileKey = `${req.user._id}/${Date.now()}-${filename}`;
+      await uploadObject(fileKey, pdfBuffer, 'application/pdf');
+      await saveHistory(req.user._id, 'html-to-pdf', filename, fileKey, sourceUrl);
     }
 
     res.setHeader('Content-Type', 'application/pdf');

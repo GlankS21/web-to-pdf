@@ -1,13 +1,11 @@
-import fs from 'fs';
-import path from 'path';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, pushGraphicsState, popGraphicsState, moveTo, lineTo, closePath, clip, endPath, StandardFonts, rgb } from 'pdf-lib';
 import { launchBrowser, createPage, capturePageHtml, withBrowser, gotoPage } from '../libs/puppeteerUtils.js';
-import { createFilename, saveHistory, UPLOADS_DIR } from '../libs/fileutils.js';
+import { createFilename, saveHistory } from '../libs/fileutils.js';
+import { uploadObject } from '../libs/storage.js';
 import { toUrlPattern, setPreview, getPreviewHtml, setPageCache, getPageCache, removePageCache, resolveBlockedSelectors, saveSelectors, saveHeaderFooter, getSavedSelectors, getSavedHeaderFooter } from '../libs/convertmemory.js';
 import { MOBILE_H, prepareLivePageForPdf, mutateLivePageForPdf } from '../libs/pdfUtils.js';
 import { toApiErrorPayload, classifyConvertError, validateHttpUrl } from '../libs/convertUtils.js';
 
-// ========== Log tiến trình cho iframe ==========
 const setupSSE = (res) => {
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
@@ -63,42 +61,7 @@ const alignPreviewDocumentForPdf = async (page, printableWidth) => {
   }, printableWidth).catch(() => {});
 };
 
-const MM_TO_PT = 72 / 25.4;
-const PT_PAGE_SIZES = {
-  A4: { width: 595.28, height: 841.89 },
-  A3: { width: 841.89, height: 1190.55 },
-  Letter: { width: 612, height: 792 },
-  Legal: { width: 612, height: 1008 },
-};
-
-const parseMm = (value, fallbackMm) => {
-  const n = parseFloat(String(value ?? ''));
-  return Number.isFinite(n) ? n : fallbackMm;
-};
-
-const resolveSnapshotPageMetrics = (options = {}) => {
-  const base = PT_PAGE_SIZES[options.format] ?? PT_PAGE_SIZES.A4;
-  const landscape = !!options.landscape;
-  const pageWidth = landscape ? base.height : base.width;
-  const pageHeight = landscape ? base.width : base.height;
-
-  const marginTop = parseMm(options.marginTop, 20) * MM_TO_PT;
-  const marginRight = parseMm(options.marginRight, 10) * MM_TO_PT;
-  const marginBottom = parseMm(options.marginBottom, 20) * MM_TO_PT;
-  const marginLeft = parseMm(options.marginLeft, 10) * MM_TO_PT;
-
-  const contentWidth = Math.max(1, pageWidth - marginLeft - marginRight);
-  const contentHeight = Math.max(1, pageHeight - marginTop - marginBottom);
-
-  return { pageWidth, pageHeight, marginTop, marginBottom, marginLeft, contentWidth, contentHeight };
-};
-
-const renderSnapshotPdfFromPage = async (page, options = {}, viewportWidth) => {
-  const doc = await PDFDocument.create();
-  const metrics = resolveSnapshotPageMetrics(options);
-  const targetWidthPx = Math.max(1, Math.round(Number(viewportWidth) || 1600));
-  const sliceHeightPx = Math.max(1, Math.floor((metrics.contentHeight * targetWidthPx) / metrics.contentWidth));
-
+const getDocumentHeightPx = async (page) => {
   const totalHeightPx = await page.evaluate(() => {
     const doc = document;
     const root = doc.documentElement;
@@ -114,38 +77,305 @@ const renderSnapshotPdfFromPage = async (page, options = {}, viewportWidth) => {
     return Number.isFinite(h) ? h : 0;
   }).catch(() => 0);
 
-  const safeTotalHeightPx = Math.max(1, Math.ceil(totalHeightPx));
-
-  for (let y = 0; y < safeTotalHeightPx; y += sliceHeightPx) {
-    const clipHeightPx = Math.min(sliceHeightPx, safeTotalHeightPx - y);
-    const slicePng = await page.screenshot({
-      type: 'png',
-      captureBeyondViewport: true,
-      clip: {
-        x: 0,
-        y,
-        width: targetWidthPx,
-        height: clipHeightPx,
-      },
-    });
-
-    const embedded = await doc.embedPng(slicePng);
-    const drawWidth = metrics.contentWidth;
-    const drawHeight = (clipHeightPx / targetWidthPx) * drawWidth;
-
-    const pdfPage = doc.addPage([metrics.pageWidth, metrics.pageHeight]);
-    pdfPage.drawImage(embedded, {
-      x: metrics.marginLeft,
-      y: metrics.pageHeight - metrics.marginTop - drawHeight,
-      width: drawWidth,
-      height: drawHeight,
-    });
-  }
-
-  return Buffer.from(await doc.save());
+  return Math.max(1, Math.ceil(totalHeightPx));
 };
 
-// ========== Lưu session ID cho cache ==========
+const domQuietWindow = (page, quietMs, timeoutMs) =>
+  Promise.race([
+    page.evaluate(({ quietMs, timeoutMs, pollMs }) => new Promise(resolve => {
+      let lastMutationTime = Date.now();
+      const obs = new MutationObserver(() => { lastMutationTime = Date.now(); });
+      obs.observe(document.documentElement || document.body, {
+        subtree: true, childList: true, attributes: true, characterData: true,
+      });
+      const deadline = Date.now() + timeoutMs;
+      const check = () => {
+        if (Date.now() - lastMutationTime >= quietMs || Date.now() >= deadline) {
+          obs.disconnect(); resolve(); return;
+        }
+        setTimeout(check, pollMs);
+      };
+      setTimeout(check, pollMs);
+    }), { quietMs, timeoutMs, pollMs: 80 }),
+    new Promise(r => setTimeout(r, timeoutMs + 500)),
+  ]).catch(() => {});
+
+const scrollFullPage = (page, delayPerStep) =>
+  page.evaluate(async (delayPerStep) => {
+    const delay = ms => new Promise(r => setTimeout(r, ms));
+    const getH = () => Math.max(
+      document.documentElement?.scrollHeight || 0,
+      document.body?.scrollHeight || 0,
+    );
+    const step = Math.max(200, Math.floor((window.innerHeight || 900) * 0.6));
+    let prev = -1;
+    while (true) {
+      const totalH = getH();
+      if (totalH === prev) break;
+      prev = totalH;
+      for (let y = 0; y <= totalH; y += step) {
+        window.scrollTo(0, y);
+        window.dispatchEvent(new Event('scroll'));
+        await delay(delayPerStep);
+      }
+    }
+    window.scrollTo(0, 0);
+    window.dispatchEvent(new Event('scroll'));
+    try { window.t_lazyload_update?.(); } catch {}
+    try { window.dispatchEvent(new Event('resize')); } catch {}
+  }, delayPerStep).catch(() => {});
+
+const waitForAllResources = (page) =>
+  Promise.race([
+    page.evaluate(async () => {
+      try { await (document.fonts?.ready ?? Promise.resolve()); } catch {}
+      await Promise.all(Array.from(document.images || []).map(img => {
+        if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+        if (typeof img.decode === 'function') return img.decode().catch(() => {});
+        return new Promise(r => { img.onload = img.onerror = r; });
+      }));
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    }),
+    new Promise(r => setTimeout(r, 12000)),
+  ]).catch(() => {});
+
+const waitNetworkIdle = (page, idleTime = 1200, timeout = 9000) =>
+  Promise.race([
+    page.waitForNetworkIdle({ idleTime, timeout }),
+    new Promise(r => setTimeout(r, timeout)),
+  ]).catch(() => {});
+
+const scrollHeightStable = (page) =>
+  page.evaluate(() => new Promise(resolve => {
+    let prev = Math.max(
+      document.documentElement?.scrollHeight || 0,
+      document.body?.scrollHeight || 0,
+    );
+    let stable = 0;
+    const iv = setInterval(() => {
+      const cur = Math.max(
+        document.documentElement?.scrollHeight || 0,
+        document.body?.scrollHeight || 0,
+      );
+      if (cur === prev) {
+        stable += 150;
+        if (stable >= 900) { clearInterval(iv); resolve(); }
+      } else {
+        prev = cur; stable = 0;
+      }
+    }, 150);
+    setTimeout(() => { clearInterval(iv); resolve(); }, 8000);
+  })).catch(() => {});
+
+const MM_TO_PT = 2.83465;
+const PAPER_W_PT = { A4: 595.28, A3: 841.89, Letter: 612, Legal: 612 };
+const PAPER_H_PT = { A4: 841.89, A3: 1190.55, Letter: 792, Legal: 1008 };
+
+const resolvePaperGeometry = (options = {}) => {
+  const fmt = options.format || 'A4';
+  const landscape = options.landscape === true;
+  const baseW = PAPER_W_PT[fmt] ?? PAPER_W_PT.A4;
+  const baseH = PAPER_H_PT[fmt] ?? PAPER_H_PT.A4;
+  const pageW = landscape ? baseH : baseW;
+  const pageH = landscape ? baseW : baseH;
+  const parseMm = (val, fallback) => {
+    const n = parseFloat(String(val ?? fallback));
+    return (Number.isFinite(n) ? n : parseFloat(String(fallback))) * MM_TO_PT;
+  };
+  const mTop    = parseMm(options.marginTop,    '20mm');
+  const mRight  = parseMm(options.marginRight,  '10mm');
+  const mBottom = parseMm(options.marginBottom, '20mm');
+  const mLeft   = parseMm(options.marginLeft,   '10mm');
+  return { pageW, pageH, mTop, mRight, mBottom, mLeft };
+};
+
+const slicePdfIntoPages = async (longPdfBytes, options = {}, headerFooter = null) => {
+  const { pageW, pageH, mTop, mRight, mBottom, mLeft } = resolvePaperGeometry(options);
+  const srcDoc = await PDFDocument.load(longPdfBytes);
+  const srcPage = srcDoc.getPages()[0];
+  const { width: srcW, height: srcH } = srcPage.getSize();
+  const contentW = pageW - mLeft - mRight;
+  const contentH = pageH - mTop - mBottom;
+  if (contentW <= 0 || contentH <= 0) return longPdfBytes;
+  const scale = contentW / srcW;
+  const scaledTotalH = srcH * scale;
+  const pageCount = Math.ceil(scaledTotalH / contentH);
+  const outDoc = await PDFDocument.create();
+  const embeddedPage = await outDoc.embedPage(srcPage);
+
+  const font = await outDoc.embedFont(StandardFonts.Helvetica);
+  const fontSize = 8;
+  const hfColor = rgb(0.27, 0.27, 0.27);
+  const hf = (headerFooter && typeof headerFooter === 'object') ? headerFooter : {};
+
+  let logoImage = null;
+  let logoDrawW = 0;
+  const logoDrawH = 20;
+  if (hf.logoBase64) {
+    try {
+      const imgBytes = Buffer.from(hf.logoBase64, 'base64');
+      const mime = (hf.logoMime || '').toLowerCase();
+      logoImage = mime.includes('png') ? await outDoc.embedPng(imgBytes) : await outDoc.embedJpg(imgBytes);
+      logoDrawW = logoImage.width * (logoDrawH / logoImage.height);
+    } catch {}
+  }
+
+  const hasHeader = !!(logoImage || hf.headerText);
+  const hasFooter = !!(hf.footerText);
+  const showPageNum = !!(hasFooter || options.displayHeaderFooter);
+
+  for (let i = 0; i < pageCount; i++) {
+    const page = outDoc.addPage([pageW, pageH]);
+    const yPos = mBottom - scaledTotalH + (i + 1) * contentH;
+    page.pushOperators(
+      pushGraphicsState(),
+      moveTo(mLeft, mBottom),
+      lineTo(mLeft + contentW, mBottom),
+      lineTo(mLeft + contentW, mBottom + contentH),
+      lineTo(mLeft, mBottom + contentH),
+      closePath(),
+      clip(),
+      endPath(),
+    );
+    page.drawPage(embeddedPage, {
+      x: mLeft,
+      y: yPos,
+      width: contentW,
+      height: scaledTotalH,
+    });
+    page.pushOperators(popGraphicsState());
+
+    if (hasHeader) {
+      const lineY = pageH - mTop;
+      page.drawLine({ start: { x: mLeft, y: lineY }, end: { x: mLeft + contentW, y: lineY }, thickness: 0.5, color: rgb(0.87, 0.87, 0.87) });
+      const itemY = pageH - mTop + (mTop - logoDrawH) / 2;
+      let curX = mLeft;
+      if (logoImage) {
+        page.drawImage(logoImage, { x: curX, y: itemY, width: logoDrawW, height: logoDrawH });
+        curX += logoDrawW + 6;
+      }
+      if (hf.headerText) {
+        const textY = pageH - mTop + (mTop - fontSize) / 2;
+        page.drawText(String(hf.headerText), { x: curX, y: textY, size: fontSize, font, color: hfColor });
+      }
+    }
+
+    if (hasFooter || showPageNum) {
+      const textY = mBottom / 2 - fontSize / 2;
+      const lineY = mBottom;
+      page.drawLine({ start: { x: mLeft, y: lineY }, end: { x: mLeft + contentW, y: lineY }, thickness: 0.5, color: rgb(0.87, 0.87, 0.87) });
+      if (hf.footerText) {
+        page.drawText(String(hf.footerText), { x: mLeft, y: textY, size: fontSize, font, color: hfColor });
+      }
+      if (showPageNum) {
+        const numText = `Page ${i + 1} of ${pageCount}`;
+        const numW = font.widthOfTextAtSize(numText, fontSize);
+        page.drawText(numText, { x: pageW - mRight - numW, y: textY, size: fontSize, font, color: hfColor });
+      }
+    }
+  }
+  return outDoc.save();
+};
+
+const stablePdfRender = async (page, viewportWidth, options = {}, headerFooter = null) => {
+  const vpW = Math.max(1, Math.round(Number(viewportWidth) || 1600));
+
+  await page.emulateMediaType('screen').catch(() => {});
+  await page.addStyleTag({
+    content: [
+      '*, *::before, *::after {',
+      '  animation: none !important;',
+      '  animation-duration: 0s !important;',
+      '  animation-delay: 0s !important;',
+      '  transition: none !important;',
+      '  transition-duration: 0s !important;',
+      '  transition-delay: 0s !important;',
+      '}',
+      'html, body {',
+      '  -webkit-print-color-adjust: exact !important;',
+      '  print-color-adjust: exact !important;',
+      '  overflow-x: hidden !important;',
+      '}',
+      '@page { margin: 0 !important; }',
+      '*[style*="position: fixed"], *[style*="position:fixed"]',
+      '{ position: static !important; }',
+    ].join('\n'),
+  }).catch(() => {});
+
+  await scrollFullPage(page, 120);
+
+  await waitNetworkIdle(page, 1200, 10000);
+
+  await scrollFullPage(page, 80);
+
+  await waitForAllResources(page);
+
+  await scrollHeightStable(page);
+
+  await domQuietWindow(page, 1200, 8000);
+
+  await page.evaluate(() => {
+    const NOISE_SELS = [
+      '[id*="cookie"]', '[class*="cookie-"]', '[class*="-cookie"]',
+      '[id*="consent"]', '[class*="consent"]',
+      '[id*="gdpr"]', '[class*="gdpr"]',
+      '[id*="popup"]', '[class*="popup"]',
+      '[id*="modal"]', '[class*="modal"]',
+      '[id*="overlay"]', '[class*="overlay"]',
+      '[id*="banner"]', '[class*="banner"]',
+      '[id*="chat"]', '[class*="chat"]',
+      '[id*="widget"]', '[class*="widget"]',
+      '[id*="notification"]', '[class*="notification"]',
+      'iframe[src*="doubleclick"]',
+      'iframe[src*="googlesyndication"]',
+      'iframe[src*="facebook.com/plugins"]',
+      'iframe[src*="twitter.com/widgets"]',
+      'iframe[src*="jivosite"]',
+      'iframe[src*="jivo"]',
+    ];
+    NOISE_SELS.forEach(sel => {
+      try {
+        document.querySelectorAll(sel).forEach(el => {
+          if (el instanceof HTMLElement && el !== document.body && el !== document.documentElement)
+            el.style.setProperty('display', 'none', 'important');
+        });
+      } catch {}
+    });
+
+    document.querySelectorAll('*').forEach(el => {
+      if (!(el instanceof HTMLElement)) return;
+      const pos = window.getComputedStyle(el).position;
+      if (pos === 'fixed' || pos === 'sticky') {
+        el.style.setProperty('position', 'static', 'important');
+        el.style.setProperty('top', 'auto', 'important');
+        el.style.setProperty('bottom', 'auto', 'important');
+        el.style.setProperty('left', 'auto', 'important');
+        el.style.setProperty('right', 'auto', 'important');
+        el.style.setProperty('z-index', 'auto', 'important');
+      }
+    });
+  }).catch(() => {});
+
+  await domQuietWindow(page, 600, 4000);
+
+  await page.evaluate(() =>
+    new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))
+  ).catch(() => {});
+  await new Promise(r => setTimeout(r, 350));
+
+  const safeHeightPx = await getDocumentHeightPx(page);
+
+  const longPdfBytes = await page.pdf({
+    printBackground: true,
+    preferCSSPageSize: false,
+    width: `${vpW}px`,
+    height: `${safeHeightPx}px`,
+    margin: { top: '0in', right: '0in', bottom: '0in', left: '0in' },
+    pageRanges: '1',
+  });
+  return slicePdfIntoPages(longPdfBytes, options, headerFooter);
+};
+
 const ensureSessionId = (req, res) => {
   let sid = req.cookies?.sessionId;
   if (!sid) {
@@ -155,7 +385,6 @@ const ensureSessionId = (req, res) => {
   return sid;
 };
 
-// ========== Preview website ==========
 export const previewWebsite = async (req, res) => {
   const { url, viewportWidth } = req.body;
   const validatedUrl = validateHttpUrl(url);
@@ -176,7 +405,6 @@ export const previewWebsite = async (req, res) => {
     const page = await createPage(browser, { viewport: { width: vpW, height: MOBILE_H } });
     const html = await capturePageHtml(page, validatedUrl.value, { log });
     const previewId = setPreview(html);
-    // Preview is only for selector picking. Keep metadata, not a live browser/page.
     setPageCache(previewId, null, null, validatedUrl.value, vpW);
     await browser.close().catch(() => {});
     browser = null;
@@ -194,7 +422,6 @@ export const previewWebsite = async (req, res) => {
   }
 };
 
-// ========== Lấy HTML preview ==========
 export const getPreview = (req, res) => {
   const html = getPreviewHtml(req.params.id);
   if (!html) return res.status(404).send('Preview not found or expired');
@@ -204,7 +431,6 @@ export const getPreview = (req, res) => {
   res.send(cleanHtml);
 };
 
-// ========== Gợi ý selectors và header/footer ==========
 export const getSuggestedHeaderFooter = (req, res) => {
   const { url } = req.query;
   if (!url) return res.status(400).json({ error: 'url query param is required' });
@@ -229,7 +455,6 @@ export const getSuggestedSelectors = (req, res) => {
   res.json({ selectors: getSavedSelectors(sid, validatedUrl.value), pattern: toUrlPattern(validatedUrl.value) });
 };
 
-// ========== Chuyển đổi preview sang PDF ==========
 export const convertPreview = async (req, res) => {
   const { previewId, options = {}, blockedSelectors, headerFooter } = req.body;
 
@@ -277,10 +502,6 @@ export const convertPreview = async (req, res) => {
     const usePreviewHtml = options.usePreviewHtml !== false;
     const cachedPreviewHtml = usePreviewHtml ? getPreviewHtml(previewId) : null;
 
-    // Preview is only for selecting elements to hide.
-    // By default, render from cached preview HTML to keep output visually aligned
-    // with the on-screen preview. Fallback to live navigation when preview HTML
-    // is missing/expired or explicitly disabled by options.usePreviewHtml = false.
     await removePageCache(previewId).catch(() => {});
     const pdfBuffer = await withBrowser(async (_browser, page) => {
       if (cachedPreviewHtml) {
@@ -293,11 +514,11 @@ export const convertPreview = async (req, res) => {
       await prepareLivePageForPdf(page, {
         options: renderOptions,
         blockedSelectors: effectiveBlockedSelectors,
-        skipAutoScroll: !!cachedPreviewHtml,
-        staticPreviewMode: !!cachedPreviewHtml,
+        skipAutoScroll: false,
+        staticPreviewMode: false,
       });
       await mutateLivePageForPdf(page, sourceUrl);
-      return renderSnapshotPdfFromPage(page, renderOptions, resolvedViewportWidth);
+      return stablePdfRender(page, resolvedViewportWidth, renderOptions, headerFooter);
     }, {
       viewport: { width: resolvedViewportWidth, height: MOBILE_H },
     });
@@ -311,9 +532,9 @@ export const convertPreview = async (req, res) => {
 
     if (req.user?._id) {
       try {
-        const filePath = path.join(UPLOADS_DIR, `${req.user._id}-${Date.now()}.pdf`);
-        await fs.promises.writeFile(filePath, pdfBuffer);
-        await saveHistory(req.user._id, 'url-to-pdf', filename, filePath, sourceUrl);
+        const fileKey = `${req.user._id}/${Date.now()}-${filename}`;
+        await uploadObject(fileKey, pdfBuffer, 'application/pdf');
+        await saveHistory(req.user._id, 'url-to-pdf', filename, fileKey, sourceUrl);
       } catch (historyError) {
         console.error('[convertPreview] history save failed:', historyError?.message);
       }

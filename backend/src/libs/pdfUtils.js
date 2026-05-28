@@ -19,6 +19,7 @@ export const prepareLivePageForPdf = async (page, {
   blockedSelectors = [],
   skipAutoScroll = false,
   staticPreviewMode = false,
+  skipResourceWait = false,
 } = {}) => {
   const vp  = resolveViewport(options);
   const cur = page.viewport?.();
@@ -51,12 +52,10 @@ export const prepareLivePageForPdf = async (page, {
     }).catch(() => {});
   }
 
-  await waitForImages(page);
-  if (!staticPreviewMode) await waitMs(1500); // background-image fetches need extra time
-
-  await page.addStyleTag({
-    content: '*, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; }',
-  }).catch(() => {});
+  if (!skipResourceWait) {
+    await waitForImages(page);
+    if (!staticPreviewMode) await waitMs(1500); // background-image fetches need extra time
+  }
 
   if (blockedSelectors.length > 0) {
     await page.evaluate((sels) => {
