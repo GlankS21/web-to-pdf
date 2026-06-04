@@ -66,7 +66,6 @@ const HistoryPage: React.FC = () => {
   return (
     <div className="hs-page">
       <NavBar />
-
       <div className="hs-wrap">
         <div className="hs-card">
           <div className="hs-card-hd">

@@ -916,8 +916,8 @@ input, select, textarea { font-family: inherit; }
 /* ═══════════════════════════════════════════
    History Page  (hs-*)
    ═══════════════════════════════════════════ */
-.hs-page  { background: var(--c-bg-subtle); min-height: 100vh; font-family: var(--font-sans); }
-.hs-wrap  { max-width: 960px; margin: 0 auto; padding: 40px 20px 72px; }
+.hs-page  { display: flex; flex-direction: column; background: var(--c-bg-subtle); min-height: 100vh; font-family: var(--font-sans); }
+.hs-wrap  { flex: 1; width: 100%; max-width: 960px; margin: 0 auto; padding: 40px 20px 72px; }
 .hs-card  { background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.04); animation: fade-in 0.2s ease; }
 .hs-card-hd { padding: 18px 24px; border-bottom: 1px solid var(--c-border); display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .hs-card-title { font-size: 16px; font-weight: 600; color: var(--c-text); }
