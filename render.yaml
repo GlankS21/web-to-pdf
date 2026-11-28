@@ -1,0 +1,41 @@
+services:
+  - type: web
+    name: convert-webpage-backend
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    region: frankfurt
+    branch: main
+    autoDeploy: true
+    healthCheckPath: /__health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 5001
+      - key: MAX_CONCURRENT_BROWSERS
+        value: 1
+      - key: ACCESS_TOKEN_SECRET
+        generateValue: true
+      - key: CRON_SECRET
+        generateValue: true
+      - key: MONGODB_CONNECTIONSTRING
+        sync: false
+      - key: CLIENT_URL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: YC_STORAGE_BUCKET
+        sync: false
+      - key: YC_STORAGE_ACCESS_KEY_ID
+        sync: false
+      - key: YC_STORAGE_SECRET_ACCESS_KEY
+        sync: false
+      - key: YC_STORAGE_REGION
+        sync: false
+      - key: YC_STORAGE_ENDPOINT
+        sync: false

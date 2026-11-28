@@ -44,7 +44,7 @@ const getExecPath = () => {
       (process.env.LOCALAPPDATA || '') + '\\Google\\Chrome\\Application\\chrome.exe',
     ].find(p => fs.existsSync(p));
   }
-  return '/usr/bin/chromium-found';
+  return '/usr/bin/google-chrome-stable';
 };
 
 const BLOCKED_HOSTS = [

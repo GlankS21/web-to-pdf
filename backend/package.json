@@ -8,7 +8,6 @@
     "start": "node src/start.js",
     "test": "cross-env YC_STORAGE_BUCKET=dummy YC_STORAGE_ACCESS_KEY_ID=x YC_STORAGE_SECRET_ACCESS_KEY=y vitest --run",
     "build": "echo using system chromium",
-    "deploy:fly": "fly deploy --config fly.toml --remote-only",
     "migrate:remove-user-fields": "node src/migrations/removeUserFields.js"
   },
   "engines": {
@@ -36,9 +35,9 @@
     "resend": "^6.10.0"
   },
   "devDependencies": {
+    "cross-env": "^7.0.3",
     "nodemon": "^3.1.14",
-    "vitest": "^1.0.0",
     "supertest": "^6.3.3",
-    "cross-env": "^7.0.3"
+    "vitest": "^1.0.0"
   }
 }
